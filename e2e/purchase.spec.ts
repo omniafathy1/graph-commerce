@@ -120,6 +120,31 @@ test("logging out of other devices ends only the other sessions", async ({ brows
   await ctxB.close();
 });
 
+test("production serves the security headers and a hardened session cookie", async ({
+  page,
+  context,
+}) => {
+  test.skip(!process.env.CI, "headers and cookie flags differ in the dev server");
+
+  const response = await page.goto("/");
+  expect(response).not.toBeNull();
+  const headers = response!.headers();
+
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["content-security-policy"]).not.toContain("unsafe-eval");
+  expect(headers["content-security-policy-report-only"]).toBeUndefined();
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+
+  await signup(page, uniqueEmail());
+  const token = (await context.cookies()).find((c) => c.name === "token");
+  expect(token).toBeTruthy();
+  expect(token?.httpOnly).toBe(true);
+  expect(token?.secure).toBe(true);
+  expect(token?.sameSite).toBe("Lax");
+});
+
 test.beforeEach(async () => {
   await resetLocalSignupLimit();
 });

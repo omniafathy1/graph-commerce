@@ -15,7 +15,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run dev",
+    // في الـ CI: السيرفر الحقيقي بعد build. محليًا: dev زي ما هو
+    command: process.env.CI ? "npm run start" : "npm run dev",
     url: "http://localhost:3000/api/health",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
