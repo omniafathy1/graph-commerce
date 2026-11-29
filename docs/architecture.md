@@ -122,21 +122,22 @@ flowchart LR
 - (-) Stock is deducted at checkout, so items in a cart are not reserved.
 - (-) An admin who loses an optimistic-locking race has to reload and redo the edit.
 
-## ADR-005: End-to-end tests on a real database, CI without secrets
+## ADR-005: End-to-end tests on a real database, CI on a throwaway one
 
 **Status:** Accepted
 
-**Context.** The database is shared with real data and the repository is public, so credentials must not leak.
+**Context.** The production database is shared with real data and the repository is public, so credentials must not leak and tests must not touch real records.
 
-**Decision.** Pure logic lives in side-effect-free modules covered by Vitest (form validation, number conversion, rate-limit math, user-agent parsing, email normalization, the CSP builder). Playwright drives the real app against the configured database, seeds its own data with an `e2e-` prefix and deletes only data that matches it. GitHub Actions runs lint, unit tests and a build with placeholder environment variables. The end-to-end tests run locally.
+**Decision.** Pure logic lives in side-effect-free modules covered by Vitest. Playwright drives the real app. Locally it runs against the configured CognoDB, seeding its own data with an `e2e-` prefix and deleting only data that matches it. In GitHub Actions it runs against a Neo4j service container with an ephemeral password, after `npm run db:init` creates the schema with idempotent `IF NOT EXISTS` statements. CI also runs lint, unit tests and a build with placeholder environment variables.
 
 **Alternatives considered.**
 - Mocking the database: fast, but would not prove transaction and constraint behavior.
-- A separate test instance: better isolation, but paid.
-- Running end-to-end tests in CI with secrets: risky on a public repository.
+- A separate paid test instance of CognoDB: better isolation, but paid.
+- Running end-to-end tests in CI against the real database with secrets: risky on a public repository.
 
 **Consequences.**
-- (+) Concurrency claims are demonstrated by code instead of asserted.
-- (+) CI needs no secrets.
-- (-) End-to-end tests write to the shared database, so they must be run with care and cleanup is prefix-based.
-- (-) They do not run on every push. A Neo4j service container could run them in CI if CognoDB behavior carries over; that is not verified.
+- (+) Concurrency claims are demonstrated by code, on every push, with no secrets.
+- (+) The schema is code, so a fresh database is one command away.
+- (-) Neo4j is not CognoDB. Known differences include `epochMillis` and `PROFILE`, so a green CI run does not prove identical behavior on CognoDB, and the local run stays the reference.
+- (-) CI uses the development server, so production-only behavior such as secure cookies over HTTPS is not covered.
+- (-) Local runs write to the shared database, so cleanup is prefix-based and must stay narrow.

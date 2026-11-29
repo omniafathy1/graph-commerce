@@ -111,7 +111,7 @@ For the architecture diagram and the decision records behind this project, see [
 - **Login rate limiting:** failed attempts are counted per email and per IP in a fixed 15-minute window using an atomic upsert, and the check runs before the password comparison. Attempts are recorded for unknown emails too, so the behavior never reveals which accounts exist.
 - **Structured logging:** server logs are JSON lines with a route and request id, with secrets redacted and no personal data from forms, so they can be searched and correlated with the platform's request ids.
 - **Crawl rules:** `robots.ts` serves a real robots.txt that keeps the admin area, API and private pages out of search indexes. This is a hint for crawlers, not access control; authorization is enforced by the proxy and the server actions.
-- **Security headers:** the app sends nosniff, frame denial, a strict referrer policy and a restrictive permissions policy. A Content-Security-Policy is intentionally not enabled yet because a wrong policy can break Next.js hydration; it will be rolled out in report-only mode first.
+- **Security headers:** the app sends nosniff, frame denial, a strict referrer policy and a restrictive permissions policy.
 - **Server-side sessions:** each login creates a `Session` node and the JWT carries its id, which is checked on every request (deduplicated per request with `React.cache`). Logout deletes the session, so a copied token stops working immediately, and "log out everywhere" is possible. If the session lookup fails the user is treated as signed out (fail closed).
 - **Session management:** each session stores a truncated user agent so users can recognize their devices, and ending a session by id is scoped to the signed-in customer's own sessions, which prevents one user from ending another user's session (IDOR).
 - **Normalized emails:** addresses are trimmed and lowercased on signup and login so the same address cannot be registered twice with different casing.
@@ -121,7 +121,7 @@ For the architecture diagram and the decision records behind this project, see [
 
 - No payments or order status flow.
 - Tests cover validation, small utilities and the main purchase flow;
-- CI runs lint, unit tests and the build; the Playwright end-to-end tests run locally because they need database credentials.
+- CI runs lint, unit tests, the build and the Playwright end-to-end tests against a throwaway Neo4j container. Neo4j is not CognoDB, so a green run does not prove identical behavior on CognoDB; the suite is also run locally against CognoDB. The CI job uses the dev server, not a production build.
 - `elementId()` is used in URLs; a UUID property would be more stable.
 - Categories and related products are managed with Cypher, not from the UI.
 - Checkouts from two different tabs use different keys; a per-customer lock would close that gap.
