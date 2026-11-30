@@ -121,7 +121,7 @@ For the architecture diagram and the decision records behind this project, see [
 
 - No payments or order status flow.
 - Tests cover validation, small utilities and the main purchase flow;
-- CI runs lint, unit tests, the build and the Playwright end-to-end tests against a throwaway Neo4j container. Neo4j is not CognoDB, so a green run does not prove identical behavior on CognoDB; the suite is also run locally against CognoDB. The CI job uses the dev server, not a production build.
+- CI runs lint, unit tests, the build and the Playwright end-to-end tests against a throwaway Neo4j container. Neo4j is not CognoDB, so a green run does not prove identical behavior on CognoDB; the suite is also run locally against CognoDB.
 - `elementId()` is used in URLs; a UUID property would be more stable.
 - Categories and related products are managed with Cypher, not from the UI.
 - Checkouts from two different tabs use different keys; a per-customer lock would close that gap.

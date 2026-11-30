@@ -139,5 +139,5 @@ flowchart LR
 - (+) Concurrency claims are demonstrated by code, on every push, with no secrets.
 - (+) The schema is code, so a fresh database is one command away.
 - (-) Neo4j is not CognoDB. Known differences include `epochMillis` and `PROFILE`, so a green CI run does not prove identical behavior on CognoDB, and the local run stays the reference.
-- (-) CI uses the development server, so production-only behavior such as secure cookies over HTTPS is not covered.
+- (-) CI serves a production build over plain HTTP on localhost, so TLS-specific behavior such as HSTS is not covered.
 - (-) Local runs write to the shared database, so cleanup is prefix-based and must stay narrow.
