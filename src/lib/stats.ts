@@ -7,10 +7,11 @@ export async function getTotals() {
   cacheTag("stats");
 
   const [orders, customers, revenue] = await Promise.all([
-    runQuery(`MATCH (o:Order) RETURN count(o) AS n`),
+    runQuery(`MATCH (o:Order) WHERE coalesce(o.status, 'pending') <> 'cancelled' RETURN count(o) AS n`),
     runQuery(`MATCH (c:Customer) RETURN count(c) AS n`),
     runQuery(`
-      MATCH (:Order)-[r:CONTAINS]->(p:Product)
+      MATCH (o:Order)-[r:CONTAINS]->(p:Product)
+      WHERE coalesce(o.status, 'pending') <> 'cancelled'
       RETURN sum(r.quantity * coalesce(r.unitPrice, p.price)) AS total
     `),
   ]);
@@ -28,7 +29,8 @@ export async function getTopProducts() {
   cacheTag("stats");
 
   const records = await runQuery(`
-    MATCH (:Order)-[r:CONTAINS]->(p:Product)
+    MATCH (o:Order)-[r:CONTAINS]->(p:Product)
+    WHERE coalesce(o.status, 'pending') <> 'cancelled'
     RETURN elementId(p) AS id, p.name AS name,
            sum(r.quantity) AS sold,
            sum(r.quantity * coalesce(r.unitPrice, p.price)) AS revenue
@@ -50,7 +52,8 @@ export async function getRevenueByCategory() {
   cacheTag("stats");
 
   const records = await runQuery(`
-    MATCH (:Order)-[r:CONTAINS]->(p:Product)-[:BELONGS_TO]->(c:Category)
+    MATCH (o:Order)-[r:CONTAINS]->(p:Product)-[:BELONGS_TO]->(c:Category)
+    WHERE coalesce(o.status, 'pending') <> 'cancelled'
     RETURN c.name AS category,
            sum(r.quantity * coalesce(r.unitPrice, p.price)) AS revenue
     ORDER BY revenue DESC

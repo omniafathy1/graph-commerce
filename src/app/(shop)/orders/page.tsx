@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { runQuery, toNum } from "../../../lib/db";
 import { getCurrentUser } from "../../../lib/auth";
+import { statusLabel } from "../../../../src/lib/orderStatus";
+import { connection } from "next/server";
 
 type OrderItem = { name: string; price: number; quantity: number };
 type OrderRecordItem = { name: string; price: unknown; quantity: unknown };
@@ -40,6 +42,7 @@ export default function OrdersPage() {
 }
 
 async function OrdersContent() {
+  await connection();
   const user = await getCurrentUser();
   const orders = user ? await getOrders(user.customerId) : [];
 
@@ -63,7 +66,7 @@ async function OrdersContent() {
                   {new Date(order.createdAt).toLocaleDateString("ar-EG")}
                 </span>
                 <span className="text-xs bg-gray-100 px-2 py-1 rounded">
-                  {order.status}
+                  {statusLabel(order.status)}
                 </span>
               </div>
               <div className="space-y-1">

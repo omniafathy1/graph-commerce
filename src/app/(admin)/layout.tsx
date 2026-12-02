@@ -16,6 +16,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           <Link href="/admin/new">منتج جديد</Link>
           <Link href="/">رجوع للمتجر</Link>
           <Link href="/admin/stats">الإحصائيات</Link>
+          <Link href="/admin/orders">الطلبات</Link>
         </nav>
       </header>
       {children}

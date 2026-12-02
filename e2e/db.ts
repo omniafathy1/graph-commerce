@@ -84,3 +84,6 @@ export async function resetLocalSignupLimit(): Promise<void> {
      DETACH DELETE a`
   );
 }
+export async function makeAdmin(email: string): Promise<void> {
+  await run(`MATCH (c:Customer {email: $email}) SET c.role = 'admin'`, { email });
+}
