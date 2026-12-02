@@ -1,5 +1,5 @@
 import { test, expect , type Page } from "@playwright/test";
-import { cleanup, createTestProduct, getStock, resetLocalSignupLimit } from "./db";
+import { cleanup, createTestProduct, getStock, makeAdmin, resetLocalSignupLimit } from "./db";
 import { addToCart, checkout, signup, uniqueEmail , login} from "./helpers";
 
 test.afterAll(async () => {
@@ -143,6 +143,66 @@ test("production serves the security headers and a hardened session cookie", asy
   expect(token?.httpOnly).toBe(true);
   expect(token?.secure).toBe(true);
   expect(token?.sameSite).toBe("Lax");
+});
+
+test("an admin can cancel an order and its stock is restored", async ({ page }) => {
+  const productId = await createTestProduct(3);
+  const email = uniqueEmail();
+  await signup(page, email);
+  await addToCart(page, productId, 2);
+
+  expect((await checkout(page)).status).toBe(200);
+  expect(await getStock(productId)).toBe(1);
+
+  // الدور بيتقرا من الداتابيز في كل طلب، فالجلسة الحالية بتبقى أدمن فورًا
+  await makeAdmin(email);
+  await page.goto("/admin/orders");
+
+  // بنشتغل على صف الأوردر بتاعنا بس، عشان منلمسش أوردرات حقيقية
+  const row = page.getByRole("row").filter({ hasText: email });
+  await row.getByRole("button", { name: "إلغاء الطلب" }).click();
+
+  await expect.poll(() => getStock(productId)).toBe(3);
+  await expect(row.getByText("ملغي")).toBeVisible();
+});
+
+test("cancelling the same order twice at once restores stock only once", async ({ browser }) => {
+  const baseURL = "http://localhost:3000";
+  const productId = await createTestProduct(3);
+  const email = uniqueEmail();
+
+  const ctxA = await browser.newContext({ baseURL });
+  const pageA = await ctxA.newPage();
+  await signup(pageA, email);
+  await addToCart(pageA, productId, 2);
+  expect((await checkout(pageA)).status).toBe(200);
+  expect(await getStock(productId)).toBe(1);
+
+  await makeAdmin(email);
+
+  // جهاز تاني بنفس الحساب (جلسة منفصلة)
+  const ctxB = await browser.newContext({ baseURL });
+  const pageB = await ctxB.newPage();
+  await login(pageB, email);
+
+  await pageA.goto("/admin/orders");
+  await pageB.goto("/admin/orders");
+
+  const cancel = (page: Page) =>
+    page
+      .getByRole("row")
+      .filter({ hasText: email })
+      .getByRole("button", { name: "إلغاء الطلب" })
+      .click();
+
+  await Promise.all([cancel(pageA), cancel(pageB)]);
+
+  await expect.poll(() => getStock(productId)).toBe(3);
+  await pageA.waitForTimeout(1500); // لو التاني حاول يرجّع تاني، هيبان هنا
+  expect(await getStock(productId)).toBe(3); // مش 5
+
+  await ctxA.close();
+  await ctxB.close();
 });
 
 test.beforeEach(async () => {
