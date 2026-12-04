@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { runQuery, toNum } from "../../../lib/db";
 import { getCurrentUser } from "../../../lib/auth";
-import { statusLabel } from "../../../../src/lib/orderStatus";
+import { canActorTransition, isOrderStatus, statusLabel } from "../../../../src/lib/orderStatus";
 import { connection } from "next/server";
+import { cancelMyOrderAction } from "../../actions/myOrders";
 
 type OrderItem = { name: string; price: number; quantity: number };
 type OrderRecordItem = { name: string; price: unknown; quantity: unknown };
@@ -80,6 +81,14 @@ async function OrdersContent() {
               <p className="font-bold mt-3 pt-2 border-t">
                 الإجمالي: {total} جنيه
               </p>
+
+              {isOrderStatus(order.status) &&
+              canActorTransition("customer", order.status, "cancelled") && (
+                <form action={cancelMyOrderAction}>
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <button className="text-sm text-red-700 underline">إلغاء الطلب</button>
+                </form>
+              )}
             </div>
           );
         })}

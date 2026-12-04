@@ -51,3 +51,16 @@ export const ACTION_LABELS: Record<OrderStatus, string> = {
 export function statusLabel(status: string): string {
   return isOrderStatus(status) ? STATUS_LABELS[status] : status;
 }
+
+export type Actor = "admin" | "customer";
+
+export function canActorTransition(
+  actor: Actor,
+  from: OrderStatus,
+  to: OrderStatus
+): boolean {
+  if (!canTransition(from, to)) return false;
+  if (actor === "admin") return true;
+  // العميل يلغي قبل ما الدفع يتأكد بس
+  return from === "pending" && to === "cancelled";
+}
