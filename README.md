@@ -117,10 +117,12 @@ For the architecture diagram and the decision records behind this project, see [
 - **Normalized emails:** addresses are trimmed and lowercased on signup and login so the same address cannot be registered twice with different casing.
 - **Content-Security-Policy:** scripts, connections, forms and embedding are restricted to the same origin, and plugins and `<base>` injection are blocked. Inline scripts remain allowed because Cache Components (partial prerendering) is incompatible with nonce-based CSP, and Next.js hash-based SRI is still experimental. The policy is now active in enforcing mode.
 - **Order lifecycle:** statuses follow an explicit state machine, and each change is a compare-and-set on the current status inside a transaction. Cancelling restores stock in the same transaction, a second cancel is rejected so stock cannot be restored twice, and cancelled orders are excluded from the statistics.
+- **Who may change an order:** whether a transition is valid, who may perform it, and whether the order belongs to the caller are separate checks inside one transaction-aware function used by both the admin and the customer. Another customer's order id behaves exactly like a missing one, and the function is unit-tested with a fake transaction.
+
 
 ## Known limitations and next steps
 
-- There is no payment provider: an admin confirms payment manually. Orders move through a fixed lifecycle, and customers cannot cancel their own orders.
+- There is no payment provider: an admin confirms payment manually, and customers can cancel an order only while it is pending.
 - Tests cover validation, small utilities and the main purchase flow;
 - CI runs lint, unit tests, the build and the Playwright end-to-end tests against a throwaway Neo4j container. Neo4j is not CognoDB, so a green run does not prove identical behavior on CognoDB; the suite is also run locally against CognoDB.
 - `elementId()` is used in URLs; a UUID property would be more stable.

@@ -84,6 +84,16 @@ export async function resetLocalSignupLimit(): Promise<void> {
      DETACH DELETE a`
   );
 }
+
 export async function makeAdmin(email: string): Promise<void> {
   await run(`MATCH (c:Customer {email: $email}) SET c.role = 'admin'`, { email });
+}
+
+export async function markPendingOrdersPaid(email: string): Promise<void> {
+  await run(
+    `MATCH (c:Customer {email: $email})-[:PLACED]->(o:Order)
+     WHERE coalesce(o.status, 'pending') = 'pending'
+     SET o.status = 'paid'`,
+    { email }
+  );
 }

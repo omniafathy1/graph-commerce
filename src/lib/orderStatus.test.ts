@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ORDER_STATUSES,
   STATUS_LABELS,
+  canActorTransition,
   canTransition,
   isOrderStatus,
   nextStatuses,
@@ -53,5 +54,30 @@ describe("order status machine", () => {
 
   it("shows an unknown status as it is", () => {
     expect(statusLabel("weird")).toBe("weird");
+  });
+});
+
+describe("who may change a status", () => {
+  it("lets an admin make any valid transition", () => {
+    expect(canActorTransition("admin", "pending", "paid")).toBe(true);
+    expect(canActorTransition("admin", "paid", "cancelled")).toBe(true);
+  });
+
+  it("lets a customer cancel a pending order", () => {
+    expect(canActorTransition("customer", "pending", "cancelled")).toBe(true);
+  });
+
+  it("does not let a customer cancel once payment is confirmed", () => {
+    expect(canActorTransition("customer", "paid", "cancelled")).toBe(false);
+  });
+
+  it("does not let a customer move an order forward", () => {
+    expect(canActorTransition("customer", "pending", "paid")).toBe(false);
+    expect(canActorTransition("customer", "paid", "shipped")).toBe(false);
+  });
+
+  it("rejects invalid transitions for everyone", () => {
+    expect(canActorTransition("admin", "pending", "shipped")).toBe(false);
+    expect(canActorTransition("customer", "cancelled", "cancelled")).toBe(false);
   });
 });
