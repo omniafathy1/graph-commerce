@@ -41,6 +41,7 @@ For the architecture diagram and the decision records behind this project, see [
 (Product)-[:BELONGS_TO]->(Category)
 (Product)-[:RELATED_TO]->(Product)
 (Customer)-[:HAS_SESSION]->(Session)
+(Order)-[:HAS_EVENT]->(OrderEvent).
 ```
 
 ## Getting started
@@ -118,6 +119,7 @@ For the architecture diagram and the decision records behind this project, see [
 - **Content-Security-Policy:** scripts, connections, forms and embedding are restricted to the same origin, and plugins and `<base>` injection are blocked. Inline scripts remain allowed because Cache Components (partial prerendering) is incompatible with nonce-based CSP, and Next.js hash-based SRI is still experimental. The policy is now active in enforcing mode.
 - **Order lifecycle:** statuses follow an explicit state machine, and each change is a compare-and-set on the current status inside a transaction. Cancelling restores stock in the same transaction, a second cancel is rejected so stock cannot be restored twice, and cancelled orders are excluded from the statistics.
 - **Who may change an order:** whether a transition is valid, who may perform it, and whether the order belongs to the caller are separate checks inside one transaction-aware function used by both the admin and the customer. Another customer's order id behaves exactly like a missing one, and the function is unit-tested with a fake transaction.
+- **Order history:** every successful status change creates an append-only `OrderEvent` in the same transaction as the change and the stock restore, so rejected or conflicting changes leave no record and a repeated cancel cannot create duplicates. The actor's id is stored and the email is resolved when the history is read.
 
 
 ## Known limitations and next steps
@@ -132,3 +134,4 @@ For the architecture diagram and the decision records behind this project, see [
 - The login limiter uses a fixed window and trusts `x-forwarded-for`, so the per-IP limit can be bypassed; the per-email limit is the main protection.
 - The CSP allows `'unsafe-inline'` scripts, so it does not protect against injected inline XSS; a strict policy would require dynamic rendering.
 - Every authenticated request costs one extra database read; there is no rotation of short-lived tokens.
+- Order history is visible to admins only, and events are append-only by convention, not tamper-proof: anyone with database access can edit them.

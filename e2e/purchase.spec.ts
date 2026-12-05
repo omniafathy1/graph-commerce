@@ -164,6 +164,10 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
 
   await expect.poll(() => getStock(productId)).toBe(3);
   await expect(row.getByText("ملغي")).toBeVisible();
+  await row.getByRole("link", { name: "السجل" }).click();
+  await expect(page.getByText("سجل الطلب")).toBeVisible();
+  await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
+  await expect(page.locator("ol").getByText(email)).toBeVisible();
 });
 
 test("cancelling the same order twice at once restores stock only once", async ({ browser }) => {
