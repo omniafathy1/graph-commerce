@@ -32,6 +32,7 @@ flowchart LR
   Product -->|BELONGS_TO| Category
   Product -->|RELATED_TO| Product
   Customer -->|HAS_SESSION| Session
+  Order -->|HAS_EVENT| OrderEvent
 ```
 
 ## Decision records
@@ -141,3 +142,23 @@ flowchart LR
 - (-) Neo4j is not CognoDB. Known differences include `epochMillis` and `PROFILE`, so a green CI run does not prove identical behavior on CognoDB, and the local run stays the reference.
 - (-) CI serves a production build over plain HTTP on localhost, so TLS-specific behavior such as HSTS is not covered.
 - (-) Local runs write to the shared database, so cleanup is prefix-based and must stay narrow.
+
+## ADR-006: Record order status changes as append-only events
+
+**Status:** Accepted
+
+**Context.** An order stores only its current status, so once it changes there is no record of who changed it or when, and a disputed cancellation cannot be reconstructed.
+
+**Decision.** Every successful status change creates an `OrderEvent` linked to the order, in the same transaction as the change and the stock restore. The event stores the previous and new status, the actor role, the actor id and a timestamp. Events are only created, never updated. The actor's email is resolved when the history is read instead of being copied into the event.
+
+**Alternatives considered.**
+- Keep only the current status: simplest, but no history.
+- Event sourcing, rebuilding state from events: more than this app needs.
+- Copy the actor's email into each event: readable, but duplicates personal data and goes stale.
+
+**Consequences.**
+- (+) The change, the stock restore and the audit record commit or roll back together.
+- (+) A repeated cancel is rejected before any write, so there are no duplicate events.
+- (-) Append-only by convention, not by enforcement: an audit aid, not a tamper-proof ledger.
+- (-) Order creation is not an event, so the history starts from the order's creation time.
+- (-) Admin-only for now.

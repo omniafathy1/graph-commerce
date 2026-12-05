@@ -11,6 +11,7 @@ import {
 } from "../../../../lib/orderStatus";
 import { updateOrderStatusAction } from "../../../actions/orders";
 import { connection } from "next/server";
+import Link from "next/link";
 
 
 type AdminOrder = {
@@ -102,6 +103,9 @@ async function AdminOrdersContent() {
                       </button>
                     </form>
                   ))}
+                  <Link href={`/admin/orders/${order.id}`} className="text-gray-700 underline">
+                    السجل
+                  </Link>
                 </td>
               </tr>
             ))}

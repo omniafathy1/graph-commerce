@@ -8,7 +8,8 @@ import { changeOrderStatus } from "../../lib/orders";
 import { isOrderStatus } from "../../lib/orderStatus";
 
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
-  if (!(await getAdminUser())) throw new Error("غير مسموح");
+    const admin = await getAdminUser();
+  if (!admin) throw new Error("غير مسموح");
 
   const orderId = String(formData.get("orderId") ?? "");
   const to = String(formData.get("to") ?? "");
@@ -17,7 +18,7 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
   let result;
   try {
     result = await runInTransaction((tx) =>
-      changeOrderStatus(tx, { orderId, to, actor: "admin" })
+      changeOrderStatus(tx, { orderId, to, actor: "admin" ,actorId: admin.customerId })
     );
   } catch (error) {
     logger.error({ err: error, orderId, to }, "order status change failed");
