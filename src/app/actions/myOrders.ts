@@ -21,7 +21,7 @@ export async function cancelMyOrderAction(formData: FormData): Promise<void> {
         orderId,
         to: "cancelled",
         actor: "customer",
-        customerId: user.customerId,
+        actorId: user.customerId,
       })
     );
   } catch (error) {
