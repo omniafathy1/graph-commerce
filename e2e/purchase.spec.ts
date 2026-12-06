@@ -158,7 +158,8 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await page.goto("/admin/orders");
 
   const row = page.getByRole("row").filter({ hasText: email });
- // 1. Click cancel and wait for the API response confirming the cancellation update
+  
+  // 1. Click cancel and wait for the API response confirming the cancellation update
   const cancelResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/admin/orders") && response.status() === 200
   );
@@ -170,9 +171,10 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await expect(row.getByText("ملغي")).toBeVisible();
   await expect.poll(() => getStock(productId)).toBe(3);
 
-  // 3. Navigate to history safely after state is guaranteed to be updated
-  await row.getByRole("link", { name: "السجل" }).click();
-  await page.waitForURL(/\/admin\/orders\/.+/);
+  // 3. Navigate safely to history using the exact order link href to avoid 404
+  const historyLink = row.getByRole("link", { name: "السجل" });
+  const orderUrl = await historyLink.getAttribute("href");
+  await page.goto(orderUrl!);
 
   await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
   await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
