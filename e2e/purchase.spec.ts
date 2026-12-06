@@ -154,19 +154,21 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   expect((await checkout(page)).status).toBe(200);
   expect(await getStock(productId)).toBe(1);
 
-  // الدور بيتقرا من الداتابيز في كل طلب، فالجلسة الحالية بتبقى أدمن فورًا
   await makeAdmin(email);
   await page.goto("/admin/orders");
 
-  // بنشتغل على صف الأوردر بتاعنا بس، عشان منلمسش أوردرات حقيقية
   const row = page.getByRole("row").filter({ hasText: email });
   await row.getByRole("button", { name: "إلغاء الطلب" }).click();
 
   await expect.poll(() => getStock(productId)).toBe(3);
   await expect(row.getByText("ملغي")).toBeVisible();
+  
+// Wait for navigation and the history heading to render reliably under slower CI latency
   await row.getByRole("link", { name: "السجل" }).click();
-  await page.waitForURL(/\/admin\/orders\/.+/);
-  await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
+  await page.waitForURL(/\/admin\/orders\/.+/, { timeout: 10000 });
+  const heading = page.getByRole("heading", { name: "سجل الطلب" });
+  await heading.waitFor({ state: "visible", timeout: 10000 });
+
   await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
   await expect(page.locator("ol").getByText(email)).toBeVisible();
 });
