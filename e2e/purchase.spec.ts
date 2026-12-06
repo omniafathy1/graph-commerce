@@ -158,17 +158,23 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await page.goto("/admin/orders");
 
   const row = page.getByRole("row").filter({ hasText: email });
-  await row.getByRole("button", { name: "إلغاء الطلب" }).click();
-
-  await expect.poll(() => getStock(productId)).toBe(3);
-  await expect(row.getByText("ملغي")).toBeVisible();
+ // 1. Click cancel and wait for the API response confirming the cancellation update
+  const cancelResponsePromise = page.waitForResponse((response) =>
+    response.url().includes("/admin/orders") && response.status() === 200
+  );
   
-// Wait for navigation and the history heading to render reliably under slower CI latency
-  await row.getByRole("link", { name: "السجل" }).click();
-  await page.waitForURL(/\/admin\/orders\/.+/, { timeout: 10000 });
-  const heading = page.getByRole("heading", { name: "سجل الطلب" });
-  await heading.waitFor({ state: "visible", timeout: 10000 });
+  await row.getByRole("button", { name: "إلغاء الطلب" }).click();
+  await cancelResponsePromise;
 
+  // 2. Verify state changes directly on the current orders list page first
+  await expect(row.getByText("ملغي")).toBeVisible();
+  await expect.poll(() => getStock(productId)).toBe(3);
+
+  // 3. Navigate to history safely after state is guaranteed to be updated
+  await row.getByRole("link", { name: "السجل" }).click();
+  await page.waitForURL(/\/admin\/orders\/.+/);
+
+  await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
   await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
   await expect(page.locator("ol").getByText(email)).toBeVisible();
 });
