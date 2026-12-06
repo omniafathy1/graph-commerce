@@ -165,7 +165,8 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await expect.poll(() => getStock(productId)).toBe(3);
   await expect(row.getByText("ملغي")).toBeVisible();
   await row.getByRole("link", { name: "السجل" }).click();
-  await expect(page.getByText("سجل الطلب")).toBeVisible();
+  await page.waitForURL(/\/admin\/orders\/.+/);
+  await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
   await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
   await expect(page.locator("ol").getByText(email)).toBeVisible();
 });
