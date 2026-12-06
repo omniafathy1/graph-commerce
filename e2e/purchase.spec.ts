@@ -174,6 +174,7 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   // 3. Navigate safely to history using the exact order link href to avoid 404
   const historyLink = row.getByRole("link", { name: "السجل" });
   const orderUrl = await historyLink.getAttribute("href");
+  console.log("TEMP history href:", orderUrl);
   await page.goto(orderUrl!);
 
   await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();

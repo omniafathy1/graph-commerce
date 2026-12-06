@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "../../../../../lib/auth";
 import { getOrderHistory } from "../../../../../lib/orderEvents";
 import { statusLabel } from "../../../../../lib/orderStatus";
+import { logger } from "../../../../../lib/logger";
+import { decodeRouteParam } from "../../../../../../src/lib/routeParam";
 
 const ACTOR_LABELS: Record<string, string> = { admin: "أدمن", customer: "العميل" };
 
@@ -25,8 +27,13 @@ async function OrderHistoryContent({
   params: Promise<{ id: string }>;
 }) {
   await requireAdmin();
-  const { id } = await params;
+
+  const { id: rawId } = await params;
+  const id = decodeRouteParam(rawId);
   const history = await getOrderHistory(id);
+  
+  logger.info({ id, found: history !== null }, "TEMP order history lookup");
+
   if (!history) notFound();
 
   const format = (ms: number) => new Date(ms).toLocaleString("ar-EG");
