@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct, getRelatedProducts } from "../../../../lib/products";
 import AddToCartButton from "./AddToCartButton";
+import { decodeRouteParam } from "../../../../../src/lib/routeParam";
 
 async function RelatedProducts({ id }: { id: string }) {
   
@@ -59,7 +60,8 @@ async function ProductPageContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const { id: rawId } = await params;
+  const id = decodeRouteParam(rawId);
 
   // الضروري: بنستناه، ولو مش موجود 404 حقيقي (قبل أي streaming)
   const product = await getProduct(id);

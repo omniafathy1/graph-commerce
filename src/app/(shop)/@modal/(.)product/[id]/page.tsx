@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Modal from "../../../../../app/Modal";
 import AddToCartButton from "../../../../../app/(shop)/product/[id]/AddToCartButton";
 import { getProduct } from "../../../../../lib/products";
+import { decodeRouteParam } from "@/src/lib/routeParam";
 
 export default function ProductModal({
   params,
@@ -21,7 +22,8 @@ async function ProductModalContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const { id: rawId } = await params;
+  const id = decodeRouteParam(rawId);
   const product = await getProduct(id);
 
   if (!product) notFound();
