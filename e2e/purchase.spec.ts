@@ -213,6 +213,20 @@ test("cancelling the same order twice at once restores stock only once", async (
   await ctxB.close();
 });
 
+test("the order history page opens from an encoded id", async ({ page }) => {
+  const productId = await createTestProduct(null);
+  const email = uniqueEmail();
+  await signup(page, email);
+  await addToCart(page, productId, 1);
+
+  const { status, body } = await checkout(page);
+  expect(status).toBe(200);
+  await makeAdmin(email);
+
+  await page.goto(`/admin/orders/${encodeURIComponent(body.orderId)}`);
+  await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
+});
+
 test.beforeEach(async () => {
   await resetLocalSignupLimit();
 });
