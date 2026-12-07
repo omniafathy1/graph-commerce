@@ -159,22 +159,14 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
 
   const row = page.getByRole("row").filter({ hasText: email });
   
-  // 1. Click cancel and wait for the API response confirming the cancellation update
-  const cancelResponsePromise = page.waitForResponse((response) =>
-    response.url().includes("/admin/orders") && response.status() === 200
-  );
-  
   await row.getByRole("button", { name: "إلغاء الطلب" }).click();
-  await cancelResponsePromise;
 
   // 2. Verify state changes directly on the current orders list page first
   await expect(row.getByText("ملغي")).toBeVisible();
   await expect.poll(() => getStock(productId)).toBe(3);
 
-  // 3. Navigate safely to history using the exact order link href to avoid 404
   const historyLink = row.getByRole("link", { name: "السجل" });
   const orderUrl = await historyLink.getAttribute("href");
-  console.log("TEMP history href:", orderUrl);
   await page.goto(orderUrl!);
 
   await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
@@ -219,6 +211,20 @@ test("cancelling the same order twice at once restores stock only once", async (
 
   await ctxA.close();
   await ctxB.close();
+});
+
+test("the order history page opens from an encoded id", async ({ page }) => {
+  const productId = await createTestProduct(null);
+  const email = uniqueEmail();
+  await signup(page, email);
+  await addToCart(page, productId, 1);
+
+  const { status, body } = await checkout(page);
+  expect(status).toBe(200);
+  await makeAdmin(email);
+
+  await page.goto(`/admin/orders/${encodeURIComponent(body.orderId)}`);
+  await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
 });
 
 test.beforeEach(async () => {

@@ -32,8 +32,6 @@ async function OrderHistoryContent({
   const id = decodeRouteParam(rawId);
   const history = await getOrderHistory(id);
   
-  logger.info({ id, found: history !== null }, "TEMP order history lookup");
-
   if (!history) notFound();
 
   const format = (ms: number) => new Date(ms).toLocaleString("ar-EG");

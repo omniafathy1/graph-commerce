@@ -4,6 +4,7 @@ import { requireAdmin } from "../../../../../lib/auth";
 import { getCategories, getProductForAdmin } from "../../../../../lib/products";
 import { updateProductAction } from "../../../../actions/product";
 import ProductForm from "../../ProductForm";
+import { decodeRouteParam } from "../../../../../../src/lib/routeParam";
 
 export default function EditProductPage({
   params,
@@ -23,7 +24,8 @@ async function EditProductContent({
   params: Promise<{ id: string }>;
 }) {
   await requireAdmin();
-  const { id } = await params;
+  const { id: rawId } = await params;
+  const id = decodeRouteParam(rawId);
 
   const [product, categories] = await Promise.all([
     getProductForAdmin(id),
