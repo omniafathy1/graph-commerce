@@ -120,6 +120,7 @@ For the architecture diagram and the decision records behind this project, see [
 - **Order lifecycle:** statuses follow an explicit state machine, and each change is a compare-and-set on the current status inside a transaction. Cancelling restores stock in the same transaction, a second cancel is rejected so stock cannot be restored twice, and cancelled orders are excluded from the statistics.
 - **Who may change an order:** whether a transition is valid, who may perform it, and whether the order belongs to the caller are separate checks inside one transaction-aware function used by both the admin and the customer. Another customer's order id behaves exactly like a missing one, and the function is unit-tested with a fake transaction.
 - **Order history:** every successful status change creates an append-only `OrderEvent` in the same transaction as the change and the stock restore, so rejected or conflicting changes leave no record and a repeated cancel cannot create duplicates. The actor's id is stored and the email is resolved when the history is read.
+- **Keyset pagination for orders:** the admin orders list pages through a cursor made of the last row's creation time and id, so new orders do not shift later pages and the cost does not grow with the page number. The cursor comes from the URL, so it is validated, and an invalid one falls back to the first page. The product catalog is not paginated because it was measured at 14 products.
 
 
 ## Known limitations and next steps
@@ -135,3 +136,4 @@ For the architecture diagram and the decision records behind this project, see [
 - The CSP allows `'unsafe-inline'` scripts, so it does not protect against injected inline XSS; a strict policy would require dynamic rendering.
 - Every authenticated request costs one extra database read; there is no rotation of short-lived tokens.
 - Order history is visible to admins only, and events are append-only by convention, not tamper-proof: anyone with database access can edit them.
+- Order pagination is implemented, though the customer's own order list still lacks pagination (and the product catalog is unpaginated as it was measured at 14 products).

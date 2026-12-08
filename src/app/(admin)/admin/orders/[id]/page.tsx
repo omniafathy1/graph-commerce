@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "../../../../../lib/auth";
 import { getOrderHistory } from "../../../../../lib/orderEvents";
 import { statusLabel } from "../../../../../lib/orderStatus";
-import { logger } from "../../../../../lib/logger";
 import { decodeRouteParam } from "../../../../../../src/lib/routeParam";
 
 const ACTOR_LABELS: Record<string, string> = { admin: "أدمن", customer: "العميل" };
