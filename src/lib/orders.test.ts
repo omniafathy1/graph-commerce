@@ -117,4 +117,24 @@ describe("changeOrderStatus", () => {
     });
     expect(ran(missing.run, "OrderEvent")).toBe(false);
   });
+
+  it("takes the write lock before reading the status", async () => {
+    const { tx, run } = fakeTx([statusRow("pending"), oneRow, noRows]);
+    await changeOrderStatus(tx, {
+      orderId: "o1", to: "paid", actor: "admin", actorId: "admin-1",
+    });
+    const first = String(run.mock.calls[0][0]);
+    expect(first).toContain("SET o._lock");
+    expect(first.indexOf("SET o._lock")).toBeLessThan(first.indexOf("RETURN"));
+  });
+
+  it("takes the lock for customers too, together with the ownership check", async () => {
+    const { tx, run } = fakeTx([noRows]);
+    await changeOrderStatus(tx, {
+      orderId: "o1", to: "cancelled", actor: "customer", actorId: "c1",
+    });
+    const first = String(run.mock.calls[0][0]);
+    expect(first).toContain("_lock");
+    expect(first).toContain("PLACED");
+  });
 });

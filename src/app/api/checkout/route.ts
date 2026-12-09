@@ -85,11 +85,15 @@ export async function POST(request: Request) {
       );
 
       for (const row of items.records) {
-        const deducted = await tx.run(
+// Acquire the write lock first; without it, the condition may read a stale value.
+         const deducted = await tx.run(
           `MATCH (p:Product) WHERE elementId(p) = $id
-             AND (p.stock IS NULL OR p.stock >= $qty)
-           SET p.stock = CASE WHEN p.stock IS NULL THEN null ELSE p.stock - $qty END
-           RETURN elementId(p) AS id`,
+          SET p._lock = true
+          REMOVE p._lock
+          WITH p
+          WHERE p.stock IS NULL OR p.stock >= $qty
+          SET p.stock = CASE WHEN p.stock IS NULL THEN null ELSE p.stock - $qty END
+          RETURN elementId(p) AS id`,
           { id: row.get("id"), qty: toNum(row.get("qty")) }
         );
         if (deducted.records.length === 0) {
