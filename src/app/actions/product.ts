@@ -76,6 +76,9 @@ export async function updateProductAction(
     const records = await runQuery(
       `
       MATCH (p:Product) WHERE elementId(p) = $id
+      SET p._lock = true
+      REMOVE p._lock
+      WITH p
       MATCH (c:Category {name: $category})
       WITH p, c, coalesce(p.version, 0) AS current
       WHERE current = $version
