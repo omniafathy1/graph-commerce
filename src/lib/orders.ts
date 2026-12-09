@@ -12,16 +12,20 @@ type Change = {
   orderId: string;
   to: OrderStatus;
   actor: Actor;
-  /** مين نفّذ التغيير. للعميل ده كمان هو اللي بيتفحص إنه صاحب الطلب */
   actorId: string;
 };
 
 const FIND_ANY = `MATCH (o:Order) WHERE elementId(o) = $orderId
+  SET o._lock = true
+  REMOVE o._lock
+  WITH o
   RETURN coalesce(o.status, 'pending') AS status`;
 
-// العميل بيشوف أوردراته بس: الملكية جوه الكويري نفسها
 const FIND_OWN = `MATCH (c:Customer)-[:PLACED]->(o:Order)
   WHERE elementId(o) = $orderId AND elementId(c) = $actorId
+  SET o._lock = true
+  REMOVE o._lock
+  WITH o
   RETURN coalesce(o.status, 'pending') AS status`;
 
 export async function changeOrderStatus(
