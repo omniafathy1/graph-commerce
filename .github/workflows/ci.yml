@@ -79,7 +79,7 @@ jobs:
       - run: npm run test:e2e
       - name: Repeat the concurrency tests
         run: npx playwright test --grep "oversell|twice at once" --repeat-each=5
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
