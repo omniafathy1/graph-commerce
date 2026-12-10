@@ -1,17 +1,54 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { nextFocusIndex } from "../lib/focusTrap";
 
-export default function Modal({ children }: { children: React.ReactNode }) {
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export default function Modal({
+  children,
+  labelledBy,
+}: {
+  children: React.ReactNode;
+  labelledBy: string;
+}) {
   const router = useRouter();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") router.back();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const opener = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        router.back();
+        return;
+      }
+      if (event.key !== "Tab" || !dialog) return;
+
+      const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+      event.preventDefault();
+      if (items.length === 0) {
+        dialog.focus();
+        return;
+      }
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      items[nextFocusIndex(current, items.length, event.shiftKey)].focus();
     }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      opener?.focus();
+    };
   }, [router]);
 
   return (
@@ -20,13 +57,18 @@ export default function Modal({ children }: { children: React.ReactNode }) {
       onClick={() => router.back()}
     >
       <div
-        className="relative w-full max-w-md rounded-lg bg-white p-6 text-black"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        tabIndex={-1}
+        className="relative w-full max-w-md rounded-lg bg-white p-6 text-black outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={() => router.back()}
           aria-label="إغلاق"
-          className="absolute top-3 left-3 text-gray-500 hover:text-black"
+          className="absolute left-3 top-3 text-gray-700 hover:text-black"
         >
           ✕
         </button>
