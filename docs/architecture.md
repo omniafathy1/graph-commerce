@@ -63,6 +63,7 @@ flowchart LR
 - (-) No ORM or migration tool: queries are handwritten and constraints are created manually (documented in the README).
 - (-) CognoDB speaks Bolt and Cypher but is not fully Neo4j-compatible. `epochMillis` is unsupported, so timestamps are stored as numbers from `timestamp()`, and `PROFILE` returns no plan details, so slow queries are logged by the application instead.
 - (-) For a catalog this size a relational database would also have worked. The graph was chosen for fit and to learn it, not out of necessity.
+- (-) The technique is specific to Neo4j-style databases and was found by running the end-to-end suite against Neo4j in CI; it is harmless but possibly unnecessary on CognoDB.
 
 ## ADR-002: Server-side sessions instead of a long-lived stateless JWT
 
@@ -112,6 +113,7 @@ flowchart LR
 - Stock is deducted with a conditional update (`stock IS NULL OR stock >= quantity`) in a stable id order. A missing `stock` means untracked.
 - Each purchase attempt carries an `Idempotency-Key`, scoped to the customer and stored on the order under a unique constraint. A replay returns the existing order.
 - Product creation uses the same idea (`MERGE` on the key). Hiding or showing a product sends the desired state instead of toggling. Product edits use optimistic locking with a `version`.
+- Under read committed a conditional update is not enough: its filter runs before the write lock is taken, so a transaction that waited acts on a stale read. Stock deduction, status changes and the version check therefore lock the node first with a dummy property write that is removed again.
 
 **Alternatives considered.**
 - Disabling the button: does not survive a refresh or a retry.

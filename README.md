@@ -1,5 +1,7 @@
 # Graph Commerce
 
+**Live demo:** https://graph-commerce.vercel.app (shared demo data: please do not enter real personal information)
+
 ![CI](https://github.com/omniafathy1/graph-commerce/actions/workflows/ci.yml/badge.svg)
 
 A full-stack e-commerce app built with **Next.js 16**, **TypeScript** and a **graph database** (CognoDB, queried with Cypher over Bolt). Products, categories, carts and orders are modeled as nodes and relationships, so features like related products and sales analytics are simple graph traversals.
@@ -13,6 +15,7 @@ A full-stack e-commerce app built with **Next.js 16**, **TypeScript** and a **gr
 - **Authentication:** signup, login and logout with bcrypt-hashed passwords and a signed JWT in an httpOnly cookie and login rate limiting and account page to review and end active sessions. Private routes are protected in `proxy.ts`.
 - **Admin dashboard:** role-based authorization (the role is read from the database, not from the token) to add, edit and hide products with idempotent writes and optimistic locking, plus sales analytics (totals, top products, revenue by category).
 - **Performance:** Next.js Cache Components (`use cache`, `cacheTag`, `updateTag`), Suspense streaming, and loading, error and not-found boundaries.
+- **Orders:** an explicit lifecycle (pending, paid, shipped, delivered or cancelled). Customers can cancel pending orders, admins manage statuses from a keyset-paginated list, every change is recorded in an append-only history, and cancelling restores stock in the same transaction.
 
 For the architecture diagram and the decision records behind this project, see [docs/architecture.md](docs/architecture.md).
 
@@ -97,6 +100,17 @@ For the architecture diagram and the decision records behind this project, see [
 | `npm run test:e2e` | Run the Playwright end-to-end tests (writes and cleans up e2e- test data in the configured database) |
 | `npm run db:init` | Create the unique constraints and starter categories (idempotent) |
 
+
+## Testing
+
+| Command | What it covers |
+|---|---|
+| `npm test` | Vitest unit tests for pure logic: validation, cursors, the order state machine, the CSP builder and more. Order status changes are tested against a fake transaction. |
+| `npm run test:e2e` | Playwright against the real app and the configured database. It seeds and deletes only `e2e-` prefixed data. |
+
+CI runs lint, unit tests, a build and the end-to-end suite against a throwaway Neo4j container, repeating the concurrency tests five times. A green CI run proves the code on Neo4j; the suite is also run locally against CognoDB.
+
+
 ## Design decisions
 
 - **Soft delete:** products are hidden with an `active` flag instead of being deleted, so past orders stay intact.
@@ -121,19 +135,16 @@ For the architecture diagram and the decision records behind this project, see [
 - **Who may change an order:** whether a transition is valid, who may perform it, and whether the order belongs to the caller are separate checks inside one transaction-aware function used by both the admin and the customer. Another customer's order id behaves exactly like a missing one, and the function is unit-tested with a fake transaction.
 - **Order history:** every successful status change creates an append-only `OrderEvent` in the same transaction as the change and the stock restore, so rejected or conflicting changes leave no record and a repeated cancel cannot create duplicates. The actor's id is stored and the email is resolved when the history is read.
 - **Keyset pagination for orders:** the admin orders list pages through a cursor made of the last row's creation time and id, so new orders do not shift later pages and the cost does not grow with the page number. The cursor comes from the URL, so it is validated, and an invalid one falls back to the first page. The product catalog is not paginated because it was measured at 14 products.
+- **Lock before check:** Neo4j runs at read committed, so a conditional update can act on a stale read after waiting for a lock. Stock deduction, order status changes and the product version check take the node's write lock first and only then evaluate their condition. The concurrency end-to-end tests run against Neo4j in CI, five times each.
 
 
 ## Known limitations and next steps
 
 - There is no payment provider: an admin confirms payment manually, and customers can cancel an order only while it is pending.
-- Tests cover validation, small utilities and the main purchase flow;
-- CI runs lint, unit tests, the build and the Playwright end-to-end tests against a throwaway Neo4j container. Neo4j is not CognoDB, so a green run does not prove identical behavior on CognoDB; the suite is also run locally against CognoDB.
-- `elementId()` is used in URLs; a UUID property would be more stable.
-- Categories and related products are managed with Cypher, not from the UI.
-- Checkouts from two different tabs use different keys; a per-customer lock would close that gap.
-- Stock is deducted at checkout, so items in a cart are not reserved.
-- The login limiter uses a fixed window and trusts `x-forwarded-for`, so the per-IP limit can be bypassed; the per-email limit is the main protection.
+- Order history is visible to admins only, and events are append-only by convention, not tamper-proof.
+- The admin orders list is paginated; a customer's own order list is not.
 - The CSP allows `'unsafe-inline'` scripts, so it does not protect against injected inline XSS; a strict policy would require dynamic rendering.
-- Every authenticated request costs one extra database read; there is no rotation of short-lived tokens.
-- Order history is visible to admins only, and events are append-only by convention, not tamper-proof: anyone with database access can edit them.
-- Order pagination is implemented, though the customer's own order list still lacks pagination (and the product catalog is unpaginated as it was measured at 14 products).
+- Idempotency covers retries of the same attempt, not two tabs that generate different keys. Stock is deducted at checkout, so carts do not reserve items.
+- The locking technique is verified on Neo4j; CognoDB's isolation level is not documented here, so its behavior was only observed.
+- The login limiter uses a fixed window and trusts `x-forwarded-for`, so the per-IP limit can be bypassed.
+- Categories and related products are managed with Cypher, not from the UI.
