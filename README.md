@@ -137,6 +137,7 @@ CI runs lint, unit tests, a build and the end-to-end suite against a throwaway N
 - **Keyset pagination for orders:** the admin orders list pages through a cursor made of the last row's creation time and id, so new orders do not shift later pages and the cost does not grow with the page number. The cursor comes from the URL, so it is validated, and an invalid one falls back to the first page. The product catalog is not paginated because it was measured at 14 products.
 - **Lock before check:** Neo4j runs at read committed, so a conditional update can act on a stale read after waiting for a lock. Stock deduction, order status changes and the product version check take the node's write lock first and only then evaluate their condition. The concurrency end-to-end tests run against Neo4j in CI, five times each.
 - **Accessible dialog:** the quick-view modal is a labelled `role="dialog"` that moves focus in, keeps Tab inside, locks page scroll and returns focus to the card that opened it. The navigation logic is a pure function with unit tests, and Playwright checks the focus behavior and runs axe on the dialog. Automated checks cover only part of accessibility, so keyboard behavior is also tested by hand.
+- **CSRF defense in depth:** the session cookie is `SameSite=Lax`, Server Actions are checked by Next.js, and the state-changing route handlers reject requests whose `Origin` does not match the host. Requests without an `Origin` header (non-browser clients) are allowed because they do not carry a victim's cookies.
 
 
 ## Known limitations and next steps
@@ -149,3 +150,4 @@ CI runs lint, unit tests, a build and the end-to-end suite against a throwaway N
 - The locking technique is verified on Neo4j; CognoDB's isolation level is not documented here, so its behavior was only observed.
 - The login limiter uses a fixed window and trusts `x-forwarded-for`, so the per-IP limit can be bypassed.
 - Categories and related products are managed with Cypher, not from the UI.
+- The Origin check trusts the `Origin` and `x-forwarded-host` headers as provided by the platform proxy; behind a different proxy this needs review.

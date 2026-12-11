@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { runInTransaction, runQuery, toNum } from "../../../lib/db";
 import { getCurrentUser } from "../../../lib/auth";
 import { logger } from "../../../lib/logger";
+import { isSameOriginRequest } from "../../../../src/lib/csrf";
 
 class EmptyCartError extends Error {}
 class OutOfStockError extends Error {
@@ -23,6 +24,13 @@ async function findOrderByKey(scopedKey: string): Promise<string | null> {
 }
 
 export async function POST(request: Request) {
+if (!isSameOriginRequest(request.headers)) {
+  return NextResponse.json(
+    { success: false, error: "طلب غير مسموح" },
+    { status: 403 }
+  );
+}
+
   const user = await getCurrentUser();
 
   if (!user) {
