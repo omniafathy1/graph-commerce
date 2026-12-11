@@ -1,6 +1,7 @@
 import { test, expect , type Page } from "@playwright/test";
 import { cleanup, createTestProduct, getStock, makeAdmin, resetLocalSignupLimit } from "./db";
 import { addToCart, checkout, signup, uniqueEmail , login} from "./helpers";
+import AxeBuilder from "@axe-core/playwright";
 
 test.afterAll(async () => {
   await cleanup();
@@ -227,6 +228,55 @@ test("the order history page opens from an encoded id", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
 });
 
+async function openFirstProductDialog(page: Page) {
+  await page.goto("/");
+  // أول كارت منتج: مش بنعتمد على منتج بعينه لأن القايمة مكاشة
+  const card = page.locator('a[href^="/product/"]').first();
+  await expect(card).toBeVisible();
+  await card.click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return { card, dialog };
+}
+
+const focusIsInsideDialog = (page: Page) =>
+  page.evaluate(
+    () => document.activeElement?.closest('[role="dialog"]') !== null
+  );
+
+test("the quick-view dialog traps focus and restores it on Escape", async ({ page }) => {
+  await createTestProduct(null);
+  const { card, dialog } = await openFirstProductDialog(page);
+
+  await expect(dialog).toBeFocused();
+
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    expect(await focusIsInsideDialog(page)).toBe(true);
+  }
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Shift+Tab");
+    expect(await focusIsInsideDialog(page)).toBe(true);
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(card).toBeFocused();
+});
+
+test("the quick-view dialog has no detectable accessibility violations", async ({ page }) => {
+  await createTestProduct(null);
+  await openFirstProductDialog(page);
+
+  const results = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
+
 test.beforeEach(async () => {
   await resetLocalSignupLimit();
 });
+

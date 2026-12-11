@@ -29,9 +29,9 @@ async function ProductModalContent({
   if (!product) notFound();
 
   return (
-    <Modal>
+    <Modal labelledBy="product-modal-title">
       <span className="text-xs text-gray-500">{product.category}</span>
-      <h2 className="text-2xl font-bold mb-2">{product.name}</h2>
+      <h2 id="product-modal-title" className="text-2xl font-bold mb-2">{product.name}</h2>
       <p className="text-gray-600 mb-4">{product.description}</p>
       <p className="text-xl font-bold mb-4">{product.price} جنيه</p>
       <div className="flex items-center gap-4">
