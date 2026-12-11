@@ -276,6 +276,36 @@ test("the quick-view dialog has no detectable accessibility violations", async (
   expect(results.violations).toEqual([]);
 });
 
+test("state-changing API routes reject cross-origin requests", async ({ page }) => {
+  const productId = await createTestProduct(null);
+  await signup(page, uniqueEmail());
+
+  // الـ Origin ده اللي المتصفح هيحطه لو الطلب جه من موقع تاني
+  const forgedRoutes = [
+    ["post", "/api/cart/add"],
+    ["delete", "/api/cart/delete"],
+    ["post", "/api/checkout"],
+  ] as const;
+
+  for (const [method, url] of forgedRoutes) {
+    const res = await page.request[method](url, {
+      headers: {
+        Origin: "https://evil.example",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      data: { productId },
+    });
+    expect(res.status(), `${method.toUpperCase()} ${url}`).toBe(403);
+  }
+
+  // الطلب المزوّر مأثرش على حاجة
+  const cart = await (await page.request.get("/api/cart")).json();
+  expect(cart.items ?? []).toHaveLength(0);
+
+  // والطلب العادي لسه شغال
+  expect((await page.request.post("/api/cart/add", { data: { productId } })).ok()).toBe(true);
+});
+
 test.beforeEach(async () => {
   await resetLocalSignupLimit();
 });

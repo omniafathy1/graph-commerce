@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
 import { runQuery } from "../../../../lib/db";
 import { getCurrentUser } from "../../../../lib/auth";
+import { isSameOriginRequest } from "../../../../../src/lib/csrf";
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request.headers)) {
+  return NextResponse.json(
+    { success: false, error: "طلب غير مسموح" },
+    { status: 403 }
+  );
+}
+
   const user = await getCurrentUser();
 
   if (!user) {
