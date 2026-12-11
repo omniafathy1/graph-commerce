@@ -15,7 +15,7 @@
     "db:init": "node --env-file-if-exists=.env.local scripts/init-db.mjs"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.102.8",
+    "@tanstack/react-query": "^5.108.4",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.12",
     "jsonwebtoken": "^9.0.3",
