@@ -1,37 +1,57 @@
+import { z } from "zod";
+import { field, firstIssue } from "./validation";
+
+const NAME_MSG = "اسم المنتج مطلوب (100 حرف كحد أقصى)";
+const DESCRIPTION_MSG = "الوصف طويل أوي (1000 حرف كحد أقصى)";
+const PRICE_MSG = "السعر لازم يكون رقم صحيح أكبر من صفر";
+const CATEGORY_MSG = "اختار تصنيف";
+const STOCK_MSG = "المخزون لازم يكون رقم صحيح (0 أو أكتر)";
+
+const ProductSchema = z.object({
+  name: z.string().trim().min(1, NAME_MSG).max(100, NAME_MSG),
+  description: z.string().trim().max(1000, DESCRIPTION_MSG),
+  price: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, PRICE_MSG)
+    .transform(Number)
+    .refine((n) => Number.isSafeInteger(n) && n > 0, PRICE_MSG),
+  category: z.string().trim().min(1, CATEGORY_MSG),
+  stock: z
+    .string()
+    .trim()
+    .regex(/^\d*$/, STOCK_MSG)
+    .transform((v) => (v === "" ? null : Number(v)))
+    .refine((n) => n === null || Number.isSafeInteger(n), STOCK_MSG),
+});
+
+export type ProductInput = z.infer<typeof ProductSchema>;
+
 export type ParsedProduct =
   | { ok: false; error: string; values: Record<string, string> }
-  | {
-      ok: true;
-      data: { name: string; description: string; category: string; price: number ;stock: number | null;};
-    };
+  | { ok: true; data: ProductInput };
 
 export function parseProductForm(formData: FormData): ParsedProduct {
-  const name = String(formData.get("name") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const category = String(formData.get("category") ?? "").trim();
-  const rawPrice = String(formData.get("price") ?? "");
-  const price = Number(rawPrice);
-  const rawStock = String(formData.get("stock") ?? "").trim();
-  const stock = rawStock === "" ? null : Number(rawStock);
+  const raw = {
+    name: field(formData, "name"),
+    description: field(formData, "description"),
+    price: field(formData, "price"),
+    category: field(formData, "category"),
+    stock: field(formData, "stock"),
+  };
 
-  const values = { name, description, category, price: rawPrice, stock: rawStock };
+  // Values returned to the form if there is an error
+  const values = {
+    name: raw.name.trim(),
+    description: raw.description.trim(),
+    category: raw.category.trim(),
+    price: raw.price.trim(),
+    stock: raw.stock.trim(),
+  };
 
-  if (!name || name.length > 100) {
-    return { ok: false, error: "اسم المنتج مطلوب (100 حرف كحد أقصى)", values };
+  const result = ProductSchema.safeParse(raw);
+  if (!result.success) {
+    return { ok: false, error: firstIssue(result.error), values };
   }
-  if (description.length > 1000) {
-    return { ok: false, error: "الوصف طويل أوي (1000 حرف كحد أقصى)", values };
-  }
-  if (!Number.isInteger(price) || price <= 0) {
-    return { ok: false, error: "السعر لازم يكون رقم صحيح أكبر من صفر", values };
-  }
-  if (!category) {
-    return { ok: false, error: "اختار تصنيف", values };
-  }
-    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
-    return { ok: false, error: "المخزون لازم يكون رقم صحيح (0 أو أكتر)", values };
-  }
-
-  return { ok: true, data: { name, description, category, price, stock } };
-
+  return { ok: true, data: result.data };
 }
