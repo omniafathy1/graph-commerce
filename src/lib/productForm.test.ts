@@ -74,4 +74,21 @@ describe("parseProductForm", () => {
     const result = parseProductForm(form({ ...valid, stock: "0" }));
     expect(result.ok && result.data.stock).toBe(0);
   });
+
+    it("rejects exponent notation in the price", () => {
+    expect(parseProductForm(form({ ...valid, price: "1e3" })).ok).toBe(false);
+  });
+
+  it("trims the price", () => {
+    const result = parseProductForm(form({ ...valid, price: " 500 " }));
+    expect(result.ok && result.data.price).toBe(500);
+  });
+
+  it("rejects a price that cannot be stored exactly", () => {
+    expect(parseProductForm(form({ ...valid, price: "99999999999999999999" })).ok).toBe(false);
+  });
+
+  it("rejects a stock written with a sign", () => {
+    expect(parseProductForm(form({ ...valid, stock: "+5" })).ok).toBe(false);
+  });
 });

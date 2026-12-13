@@ -14,7 +14,7 @@ import {
   revokeAllSessions,
   revokeSession,
 } from "../../lib/auth";
-import { normalizeEmail } from "@/src/lib/email";
+import { parseSignup ,parseLogin} from "@/src/lib/schemas";
 
 export type AuthState = { error?: string } | undefined;
 
@@ -37,13 +37,9 @@ export async function signupAction(
   prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
-  const name = String(formData.get("name") ?? "").trim();
-  const email = normalizeEmail(String(formData.get("email") ?? "").trim());
-  const password = String(formData.get("password") ?? "");
-
-  if (!name || !email || password.length < 6) {
-    return { error: "كل الحقول مطلوبة، والباسورد 6 حروف على الأقل" };
-  }
+    const parsed = parseSignup(formData);
+  if (!parsed.ok) return { error: parsed.error };
+  const { name, email, password } = parsed.data;
   
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
@@ -97,12 +93,9 @@ export async function loginAction(
   prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
-  const email = normalizeEmail(String(formData.get("email") ?? "").trim());
-  const password = String(formData.get("password") ?? "");
-
-  if (!email || !password) {
-    return { error: "الإيميل والباسورد مطلوبين" };
-  }
+  const parsed = parseLogin(formData);
+  if (!parsed.ok) return { error: parsed.error };
+  const { email, password } = parsed.data;
 
   // المفاتيح: الإيميل بحروف صغيرة عشان محدش يتحايل بتغيير الحالة
   const h = await headers();

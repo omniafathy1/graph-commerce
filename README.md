@@ -34,7 +34,8 @@ For the architecture diagram and the decision records behind this project, see [
 | Auth | `bcryptjs`, `jsonwebtoken`, `jose`, httpOnly cookies |
 | State | TanStack React Query (server state), Zustand (UI state) |
 | Mutations | Server Actions for forms, Route Handlers for cart and checkout |
-|Testing: Vitest, Playwright
+| Validation | Zod |
+| Testing | Vitest, Playwright |
 
 ## Graph model
 
@@ -138,6 +139,7 @@ CI runs lint, unit tests, a build and the end-to-end suite against a throwaway N
 - **Lock before check:** Neo4j runs at read committed, so a conditional update can act on a stale read after waiting for a lock. Stock deduction, order status changes and the product version check take the node's write lock first and only then evaluate their condition. The concurrency end-to-end tests run against Neo4j in CI, five times each.
 - **Accessible dialog:** the quick-view modal is a labelled `role="dialog"` that moves focus in, keeps Tab inside, locks page scroll and returns focus to the card that opened it. The navigation logic is a pure function with unit tests, and Playwright checks the focus behavior and runs axe on the dialog. Automated checks cover only part of accessibility, so keyboard behavior is also tested by hand.
 - **CSRF defense in depth:** the session cookie is `SameSite=Lax`, Server Actions are checked by Next.js, and the state-changing route handlers reject requests whose `Origin` does not match the host. Requests without an `Origin` header (non-browser clients) are allowed because they do not carry a victim's cookies.
+- **Validation at the boundary:** form fields and JSON bodies are parsed with Zod schemas that return typed data or a message, drop unknown keys and normalize emails. Passwords are limited to the 72 bytes bcrypt uses, counted in bytes, and are never trimmed. The product form was refactored under its existing unit tests, which passed unchanged.
 
 
 ## Known limitations and next steps

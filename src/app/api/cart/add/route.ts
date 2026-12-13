@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { runQuery } from "../../../../lib/db";
 import { getCurrentUser } from "../../../../lib/auth";
 import { isSameOriginRequest } from "../../../../../src/lib/csrf";
+import { parseProductIdBody } from "@/src/lib/schemas";
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request.headers)) {
@@ -20,8 +21,19 @@ export async function POST(request: Request) {
     );
   }
 
-  const { productId } = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "طلب غير صالح" }, { status: 400 });
+    }
 
+    const parsed = parseProductIdBody(body);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
+    }
+    const { productId } = parsed.data;
+    
   await runQuery(
     `
     MATCH (c:Customer), (p:Product)
