@@ -27,7 +27,7 @@ export function decodeCursor(raw: string | null | undefined): Cursor | null {
   }
 }
 
-/** rows contains at most pageSize + 1 records: the extra row indicates a next page */
+/** Rows contains at most pageSize + 1 records; the extra row indicates a next page */
 export function paginate<T extends { id: string; createdAt: number }>(
   rows: T[],
   pageSize: number
@@ -43,7 +43,7 @@ export function paginate<T extends { id: string; createdAt: number }>(
   };
 }
 
-/** Keyset query parameters: send neutral defaults instead of null when no cursor is provided */
+// Keyset query parameters use neutral defaults instead of null when no cursor is provided
 export function cursorQueryParams(cursor: Cursor | null, pageSize: number) {
   return {
     hasCursor: cursor !== null,

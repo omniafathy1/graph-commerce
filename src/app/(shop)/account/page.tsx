@@ -6,7 +6,6 @@ import { logoutAllAction } from "../../actions/auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-// المكون الفرعي لجلب وعرض الأجهزة
 async function AccountContent() {
   await connection();
   const user = await getCurrentUser();
@@ -69,7 +68,6 @@ async function AccountContent() {
   );
 }
 
-// المكون الرئيسي للصفحة
 export default function AccountPage() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-10">

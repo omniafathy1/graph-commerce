@@ -40,7 +40,6 @@ export function parseProductForm(formData: FormData): ParsedProduct {
     stock: field(formData, "stock"),
   };
 
-  // Values returned to the form if there is an error
   const values = {
     name: raw.name.trim(),
     description: raw.description.trim(),

@@ -120,7 +120,7 @@ export async function setProductActiveAction(formData: FormData): Promise<void> 
   const id = String(formData.get("id") ?? "");
   const active = String(formData.get("active") ?? "");
 
-  // مبنثقش في الفورم: القيمة لازم تكون true أو false بالظبط
+  // Validate the submitted value; form data is untrusted
   if (!id || (active !== "true" && active !== "false")) return;
 
   await runQuery(

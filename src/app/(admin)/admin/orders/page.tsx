@@ -76,7 +76,6 @@ async function AdminOrdersContent({
   await requireAdmin();
 
   const { cursor: rawCursor } = await searchParams;
-  // cursor غلط أو متعدّل: نرجع للصفحة الأولى بدل ما نوقّع الصفحة
   const cursor = decodeCursor(typeof rawCursor === "string" ? rawCursor : null);
 
   const { items: orders, nextCursor } = paginate(await getOrders(cursor), PAGE_SIZE);

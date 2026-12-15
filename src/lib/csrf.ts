@@ -1,9 +1,9 @@
-/** Origin comes from the browser, so we can only trust it after comparing it against the host. */
+/** Origin comes from the browser, so trust it only after comparing it against the host */
 export function isSameOrigin(
   origin: string | null,
   host: string | null
 ): boolean {
-  // Missing Origin: non-browser client (does not ride on a victim's cookie)
+  // Non-browser clients do not automatically send a victim's cookies, so allow a missing Origin
   if (!origin) return true;
   if (!host) return false;
   try {
@@ -14,7 +14,7 @@ export function isSameOrigin(
   }
 }
 
-/** Vercel sets x-forwarded-host; locally we fall back to host. */
+/** Vercel sets x-forwarded-host; locally we fall back to host */
 export function isSameOriginRequest(headers: Headers): boolean {
   return isSameOrigin(
     headers.get("origin"),

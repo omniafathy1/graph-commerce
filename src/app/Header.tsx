@@ -15,7 +15,6 @@ export default function Header({
   const { data } = useCart();
   const cartCount = data?.count ?? 0;
 
-  // لما اليوزر يتغير (دخول/خروج/حساب تاني) نجيب العربة من جديد
   useEffect(() => {
     queryClient.invalidateQueries({ queryKey: ["cart"] });
   }, [user?.customerId, queryClient]);

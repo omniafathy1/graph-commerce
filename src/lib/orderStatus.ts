@@ -39,7 +39,6 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: "ملغي",
 };
 
-// نص الزرار اللي بيودّي للحالة دي
 export const ACTION_LABELS: Record<OrderStatus, string> = {
   pending: "قيد الانتظار",
   paid: "تأكيد الدفع",
@@ -61,6 +60,5 @@ export function canActorTransition(
 ): boolean {
   if (!canTransition(from, to)) return false;
   if (actor === "admin") return true;
-  // العميل يلغي قبل ما الدفع يتأكد بس
   return from === "pending" && to === "cancelled";
 }

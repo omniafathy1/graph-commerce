@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import dotenv from "dotenv";
 
-// محليًا بيقرا .env.local، وفي الـ CI المتغيرات جاية من الـ workflow ومش بتتبدّل
+// Load .env.local locally; CI variables come from the workflow and remain unchanged
 dotenv.config({ path: ".env.local" });
 
 export default defineConfig({
@@ -15,7 +15,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    // في الـ CI: السيرفر الحقيقي بعد build. محليًا: dev زي ما هو
+    // Run the production server after build in CI and the development server locally
     command: process.env.CI ? "npm run start" : "npm run dev",
     url: "http://localhost:3000/api/health",
     reuseExistingServer: !process.env.CI,

@@ -38,7 +38,7 @@ export async function changeOrderStatus(
     orderId,
     actorId,
   });
-  // طلب حد تاني بيبان للعميل زي طلب مش موجود: منكشفش وجوده
+  // Report another customer's order as missing to avoid disclosing its existence
   if (found.records.length === 0) return "not_found";
 
   const current = found.records[0].get("status") as string;
@@ -46,7 +46,7 @@ export async function changeOrderStatus(
     return "not_allowed";
   }
 
-  // compare-and-set: لو حد غيّر الحالة بعد ما قرينا، مفيش صفوف
+  // Compare-and-set detects whether another transaction changed the status after the read
   const updated = await tx.run(
     `MATCH (o:Order) WHERE elementId(o) = $orderId
        AND coalesce(o.status, 'pending') = $current
@@ -56,7 +56,7 @@ export async function changeOrderStatus(
   );
   if (updated.records.length === 0) return "conflict";
 
-  // سجل التغيير: بيتكتب بس بعد نجاح الـ compare-and-set، وفي نفس الـ transaction
+  // Write the event only after the compare-and-set succeeds, in the same transaction
   await tx.run(
     `MATCH (o:Order) WHERE elementId(o) = $orderId
      CREATE (e:OrderEvent {id: $eventId, fromStatus: $current, toStatus: $to,
@@ -65,7 +65,7 @@ export async function changeOrderStatus(
     { orderId, eventId: crypto.randomUUID(), current, to, actor, actorId }
   );
 
-  // الإلغاء بيرجّع المخزون (null = غير محدود، منلمسوش)
+  // Cancellation restores stock; null means unlimited stock and is left unchanged
   if (to === "cancelled") {
     await tx.run(
       `MATCH (o:Order)-[line:CONTAINS]->(p:Product)

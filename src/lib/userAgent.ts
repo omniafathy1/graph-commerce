@@ -1,7 +1,7 @@
 export function describeUserAgent(ua: string | null | undefined): string {
   if (!ua) return "جهاز غير معروف";
 
-  // الترتيب مهم: Edge وOpera UA بتاعهم فيه "Chrome"، وChrome فيه "Safari"
+  // Edge and Opera include "Chrome", and Chrome includes "Safari", so check in this order
   const browser = /Edg\//.test(ua)
     ? "Edge"
     : /OPR\//.test(ua)
@@ -14,7 +14,7 @@ export function describeUserAgent(ua: string | null | undefined): string {
     ? "Safari"
     : "متصفح";
 
-  // برضو مهم: iPhone UA فيه "Mac OS X"، وAndroid UA فيه "Linux"
+  // Check mobile platforms first: iPhone includes "Mac OS X" and Android includes "Linux"
   const os = /iPhone|iPad/.test(ua)
     ? "iOS"
     : /Android/.test(ua)
