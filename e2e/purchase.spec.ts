@@ -1,5 +1,5 @@
 import { test, expect , type Page } from "@playwright/test";
-import { cleanup, createTestProduct, getStock, makeAdmin, resetLocalSignupLimit } from "./db";
+import { cleanup, createTestProduct, getStock, makeAdmin, markPendingOrdersPaid, resetLocalSignupLimit } from "./db";
 import { addToCart, checkout, signup, uniqueEmail , login} from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -304,6 +304,48 @@ test("state-changing API routes reject cross-origin requests", async ({ page }) 
 
   // والطلب العادي لسه شغال
   expect((await page.request.post("/api/cart/add", { data: { productId } })).ok()).toBe(true);
+});
+
+test("a customer can cancel a pending order but not one that is already paid", async ({ page }) => {
+  const productId = await createTestProduct(3);
+  const email = uniqueEmail();
+  await signup(page, email);
+  await addToCart(page, productId, 2);
+  expect((await checkout(page)).status).toBe(200);
+  expect(await getStock(productId)).toBe(1);
+
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "إلغاء الطلب" }).click();
+  await expect.poll(() => getStock(productId)).toBe(3);
+  await expect(page.getByText("ملغي")).toBeVisible();
+  await expect(page.getByRole("button", { name: "إلغاء الطلب" })).toHaveCount(0);
+
+  // طلب تاني، والأدمن أكّد دفعه: العميل مبقاش يقدر يلغيه
+  await addToCart(page, productId, 1);
+  expect((await checkout(page)).status).toBe(200);
+  await markPendingOrdersPaid(email);
+  await page.goto("/orders");
+  await expect(page.getByRole("button", { name: "إلغاء الطلب" })).toHaveCount(0);
+});
+
+test("a customer's orders are paginated and the older ones are reachable", async ({ page }) => {
+  const productId = await createTestProduct(null);
+  await signup(page, uniqueEmail());
+
+  for (let i = 0; i < 11; i++) {
+    await addToCart(page, productId);
+    expect((await checkout(page)).status).toBe(200);
+  }
+
+  // كل الطلبات pending، فكل واحد ليه زرار إلغاء: بنعدّ بيه الطلبات
+  const cancelButtons = page.getByRole("button", { name: "إلغاء الطلب" });
+
+  await page.goto("/orders");
+  await expect(cancelButtons).toHaveCount(10);
+
+  await page.getByRole("link", { name: "الطلبات الأقدم" }).click();
+  await expect(page.getByRole("link", { name: "الصفحة الأولى" })).toBeVisible();
+  await expect(cancelButtons).toHaveCount(1);
 });
 
 test.beforeEach(async () => {
