@@ -4,22 +4,33 @@ import { getCurrentUser } from "../../../lib/auth";
 import { canActorTransition, isOrderStatus, statusLabel } from "../../../../src/lib/orderStatus";
 import { connection } from "next/server";
 import { cancelMyOrderAction } from "../../actions/myOrders";
+import { type Cursor, cursorQueryParams, decodeCursor, paginate } from "../../../../src/lib/pagination";
+import PaginationNav from "../../PaginationNav";
 
+const PAGE_SIZE = 10;
 type OrderItem = { name: string; price: number; quantity: number };
 type OrderRecordItem = { name: string; price: unknown; quantity: unknown };
 type Order = { id: string; createdAt: number; status: string; items: OrderItem[] };
 
-async function getOrders(customerId: string): Promise<Order[]> {
+async function getOrders(customerId: string, cursor: Cursor | null): Promise<Order[]> {
   const records = await runQuery(
     `
-    MATCH (c:Customer)-[:PLACED]->(o:Order)
-    WHERE elementId(c) = $customerId
-    OPTIONAL MATCH (o)-[r:CONTAINS]->(p:Product)
-    WITH o, collect({name: p.name, price: coalesce(r.unitPrice, p.price), quantity: r.quantity}) AS items
-    RETURN elementId(o) AS id, o.createdAt AS createdAt, o.status AS status, items
-    ORDER BY o.createdAt DESC
+      MATCH (c:Customer)-[:PLACED]->(o:Order)
+      WHERE elementId(c) = $customerId
+        AND ($hasCursor = false
+            OR o.createdAt < $at
+            OR (o.createdAt = $at AND elementId(o) < $id))
+      OPTIONAL MATCH (o)-[r:CONTAINS]->(p:Product)
+      WITH o, collect({name: p.name, price: coalesce(r.unitPrice, p.price), quantity: r.quantity}) AS items
+      RETURN elementId(o) AS id, o.createdAt AS createdAt,
+            coalesce(o.status, 'pending') AS status, items
+      ORDER BY createdAt DESC, id DESC
+      LIMIT toInteger($limit)
     `,
-    { customerId }
+    {
+      customerId,
+      ...cursorQueryParams(cursor, PAGE_SIZE),
+    }
   );
 
   return records.map((r) => ({
@@ -34,18 +45,29 @@ async function getOrders(customerId: string): Promise<Order[]> {
   }));
 }
 
-export default function OrdersPage() {
+export default function OrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<p className="p-8 text-gray-500">جاري التحميل...</p>}>
-      <OrdersContent />
+      <OrdersContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function OrdersContent() {
+async function OrdersContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ cursor?: string | string[] }>;
+}) {
   await connection();
+  const { cursor: raw } = await searchParams;
+  const cursor = decodeCursor(typeof raw === "string" ? raw : null);
   const user = await getCurrentUser();
-  const orders = user ? await getOrders(user.customerId) : [];
+  const rows = user ? await getOrders(user.customerId, cursor) : [];
+  const { items: orders, nextCursor } = paginate(rows, PAGE_SIZE);
 
   if (orders.length === 0) {
     return <main className="p-8">لسه معملتش أي طلب.</main>;
@@ -93,6 +115,7 @@ async function OrdersContent() {
           );
         })}
       </div>
+      <PaginationNav basePath="/orders" hasCursor={cursor !== null} nextCursor={nextCursor} />
     </main>
   );
 }

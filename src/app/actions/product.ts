@@ -98,7 +98,6 @@ export async function updateProductAction(
     );
 
     if (records.length === 0) {
-      // مش عارفين السبب: إما اتعدّل من حد تاني أو المنتج/التصنيف اتمسح
       return {
         error:
           "المنتج اتعدّل من حد تاني أو لم يعد موجودًا. حدّثي الصفحة وحاولي تاني.",
