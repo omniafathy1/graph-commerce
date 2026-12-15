@@ -28,7 +28,7 @@ export async function login(page: Page, email: string) {
   ]);
 }
 
-/** يضيف منتج للعربة عن طريق الـ API (أسرع من الواجهة) */
+/** Add a product to the cart through the API instead of the UI */
 export async function addToCart(page: Page, productId: string, times = 1) {
   for (let i = 0; i < times; i++) {
     const res = await page.request.post("/api/cart/add", {
@@ -38,7 +38,7 @@ export async function addToCart(page: Page, productId: string, times = 1) {
   }
 }
 
-/** يعمل checkout ويرجّع الـ status والرد */
+/** Submit checkout and return the response status and body */
 export async function checkout(page: Page) {
   const res = await page.request.post("/api/checkout", {
     headers: { "Idempotency-Key": crypto.randomUUID() },

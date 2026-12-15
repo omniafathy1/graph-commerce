@@ -1,4 +1,3 @@
-// src/hooks/useRemoveFromCart.ts
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "./useToast";
 
@@ -22,7 +21,6 @@ export function useRemoveFromCart() {
       return res.json();
     },
 
-    // شيل العنصر من الشاشة فورًا
     onMutate: async (productId) => {
       await queryClient.cancelQueries({ queryKey: ["cart"] });
       const previous = queryClient.getQueryData<CartData>(["cart"]);

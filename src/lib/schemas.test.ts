@@ -40,7 +40,7 @@ describe("parseSignup", () => {
   });
 
   it("counts bytes, not characters", () => {
-    // الحرف العربي بايتين: 36 حرف = 72 بايت
+    // Each Arabic character uses two bytes: 36 characters equal the 72-byte limit
     expect(parseSignup(form({ ...validSignup, password: "ا".repeat(36) })).ok).toBe(true);
     expect(parseSignup(form({ ...validSignup, password: "ا".repeat(37) })).ok).toBe(false);
   });

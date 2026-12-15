@@ -5,7 +5,7 @@ import { toNum } from "./toNum";
 describe("toNum", () => {
   it("converts a driver Integer to a plain number", () => {
     const value = neo4j.int(450);
-    expect(typeof value).toBe("object"); // the original bug: not a number
+    expect(typeof value).toBe("object");
     expect(toNum(value)).toBe(450);
   });
 

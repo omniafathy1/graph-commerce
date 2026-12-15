@@ -30,13 +30,12 @@ export async function runQuery(cypher: string, params: Record<string, any> = {})
     
     const ms = Math.round(performance.now() - started);
   if (ms > SLOW_QUERY_MS) {
-    // أول سطر من الكويري بس، ومن غير params عمدًا (ممكن فيها hash باسورد)
+    // Log only the first query line and omit parameters, which may contain password hashes
     logger.warn({ ms, query: cypher.trim().split("\n")[0] }, "slow query");
   }
   }
 }
 
-// db.ts
 export async function runInTransaction<T>(work: (tx: ManagedTransaction) => Promise<T>) {
   const session = getDriver().session();
   try {

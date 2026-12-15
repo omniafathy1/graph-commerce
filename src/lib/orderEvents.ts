@@ -23,7 +23,7 @@ export async function getOrderHistory(orderId: string): Promise<OrderHistory | n
     { orderId }
   );
 
-  if (records.length === 0) return null; // مفيش أوردر
+  if (records.length === 0) return null;
 
   const events = records
     .filter((r) => r.get("id") !== null)

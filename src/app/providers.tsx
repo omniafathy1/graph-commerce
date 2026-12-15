@@ -10,7 +10,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 1000, // البيانات تفضل "طازة" لمدة دقيقة قبل ما تتطلب تاني تلقائي
+            staleTime: 60 * 1000,
           },
         },
       })

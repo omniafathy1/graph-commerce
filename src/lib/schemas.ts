@@ -9,7 +9,7 @@ const email = z
   .transform(normalizeEmail)
   .pipe(z.string().email(EMAIL_MSG).max(254, EMAIL_MSG));
 
-// bcrypt بيستخدم أول 72 بايت بس، والحرف العربي بايتين
+// bcrypt uses only the first 72 bytes; Arabic characters use two bytes each
 const MAX_PASSWORD_BYTES = 72;
 
 const SignupSchema = z.object({
@@ -19,7 +19,7 @@ const SignupSchema = z.object({
     .min(1, "الاسم مطلوب")
     .max(100, "الاسم طويل أوي (100 حرف كحد أقصى)"),
   email,
-  // مبنعملش trim للباسورد: المسافات جزء منه
+  // Do not trim passwords; spaces are part of the credential
   password: z
     .string()
     .min(6, "الباسورد 6 حروف على الأقل")
@@ -60,7 +60,7 @@ export function parseLogin(formData: FormData): Parsed<LoginInput> {
     : { ok: false, error: firstIssue(result.error) };
 }
 
-/** body جاي من JSON: أي حاجة غير { productId: string } مرفوضة، والحقول الزيادة بتتشال */
+/** Parse a JSON body, requiring productId and stripping any extra fields */
 export function parseProductIdBody(body: unknown): Parsed<{ productId: string }> {
   const result = ProductIdBody.safeParse(body);
   return result.success

@@ -8,7 +8,7 @@ test.afterAll(async () => {
 });
 
 test("a customer can sign up, add to cart and check out", async ({ page }) => {
-  const productId = await createTestProduct(null); // مخزون غير محدود
+  const productId = await createTestProduct(null); // Create a product with unlimited stock
   await signup(page, uniqueEmail());
 
   await addToCart(page, productId);
@@ -18,7 +18,6 @@ test("a customer can sign up, add to cart and check out", async ({ page }) => {
   await page.getByRole("button", { name: "إتمام الطلب" }).click();
   await expect(page).toHaveURL(/order-confirmation/);
   await expect(page.getByRole('heading', { name: /تم الطلب بنجاح/ })).toBeVisible();
-  // العربة بقت فاضية
   await page.goto("/cart");
   await expect(page.getByText("العربة فاضية")).toBeVisible();
 });
@@ -26,17 +25,17 @@ test("a customer can sign up, add to cart and check out", async ({ page }) => {
 test("checkout is rejected when stock is not enough", async ({ page }) => {
   const productId = await createTestProduct(1);
   await signup(page, uniqueEmail());
-  await addToCart(page, productId, 2); // كمية 2 والمخزون 1
+  await addToCart(page, productId, 2);
 
   const { status } = await checkout(page);
   expect(status).toBe(409);
-  expect(await getStock(productId)).toBe(1); // ما اتخصمش
+  expect(await getStock(productId)).toBe(1);
 });
 
 test("two buyers cannot oversell: stock never goes negative", async ({ browser }) => {
   const productId = await createTestProduct(3);
 
-  // مستخدمين منفصلين = سياقين منفصلين (كوكيز منفصلة)
+  // Separate browser contexts isolate each buyer's cookies
   const ctxA = await browser.newContext({ baseURL: "http://localhost:3000" });
   const ctxB = await browser.newContext({ baseURL: "http://localhost:3000" });
   const pageA = await ctxA.newPage();
@@ -47,12 +46,11 @@ test("two buyers cannot oversell: stock never goes negative", async ({ browser }
   await addToCart(pageA, productId, 2);
   await addToCart(pageB, productId, 2);
 
-  // الاتنين يضغطوا في نفس اللحظة
   const [a, b] = await Promise.all([checkout(pageA), checkout(pageB)]);
 
   const statuses = [a.status, b.status].sort();
-  expect(statuses).toEqual([200, 409]); // واحد نجح والتاني اترفض
-  expect(await getStock(productId)).toBe(1); // 3 - 2، ومش سالب
+  expect(statuses).toEqual([200, 409]);
+  expect(await getStock(productId)).toBe(1);
 
   await ctxA.close();
   await ctxB.close();
@@ -67,7 +65,7 @@ test("logging out revokes the session even if the token was copied", async ({ br
   const tokenCookie = (await ctx.cookies()).find((c) => c.name === "token");
   expect(tokenCookie).toBeTruthy();
 
-  // checkout على عربة فاضية: 400 = مسجل دخول، 401 = لأ
+  // An empty-cart checkout returns 400 for an authenticated user and 401 otherwise
   const probe = (request: { post: typeof page.request.post }) =>
     request.post("/api/checkout", {
       headers: { "Idempotency-Key": crypto.randomUUID() },
@@ -80,7 +78,6 @@ test("logging out revokes the session even if the token was copied", async ({ br
     .poll(async () => (await ctx.cookies()).some((c) => c.name === "token"))
     .toBe(false);
 
-  // حد نسخ التوكن قبل الخروج، وبيحاول يستخدمه بعد الخروج
   const stolen = await browser.newContext({ baseURL });
   await stolen.addCookies([tokenCookie!]);
   expect((await probe(stolen.request)).status()).toBe(401);
@@ -101,7 +98,7 @@ test("logging out of other devices ends only the other sessions", async ({ brows
   const pageB = await ctxB.newPage();
   await login(pageB, email);
 
-  // checkout على عربة فاضية: 400 = مسجل دخول، 401 = لأ
+  // An empty-cart checkout returns 400 for an authenticated user and 401 otherwise
   const probe = (page: Page) =>
     page.request.post("/api/checkout", {
       headers: { "Idempotency-Key": crypto.randomUUID() },
@@ -115,7 +112,7 @@ test("logging out of other devices ends only the other sessions", async ({ brows
   await expect(pageA.getByText("الأجهزة المسجّلة (1)")).toBeVisible();
 
   await expect.poll(async () => (await probe(pageB)).status()).toBe(401);
-  expect((await probe(pageA)).status()).toBe(400); // جهاز A لسه شغال
+  expect((await probe(pageA)).status()).toBe(400);
 
   await ctxA.close();
   await ctxB.close();
@@ -162,7 +159,6 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   
   await row.getByRole("button", { name: "إلغاء الطلب" }).click();
 
-  // 2. Verify state changes directly on the current orders list page first
   await expect(row.getByText("ملغي")).toBeVisible();
   await expect.poll(() => getStock(productId)).toBe(3);
 
@@ -189,7 +185,7 @@ test("cancelling the same order twice at once restores stock only once", async (
 
   await makeAdmin(email);
 
-  // جهاز تاني بنفس الحساب (جلسة منفصلة)
+  // Use a separate session for the same account
   const ctxB = await browser.newContext({ baseURL });
   const pageB = await ctxB.newPage();
   await login(pageB, email);
@@ -207,8 +203,9 @@ test("cancelling the same order twice at once restores stock only once", async (
   await Promise.all([cancel(pageA), cancel(pageB)]);
 
   await expect.poll(() => getStock(productId)).toBe(3);
-  await pageA.waitForTimeout(1500); // لو التاني حاول يرجّع تاني، هيبان هنا
-  expect(await getStock(productId)).toBe(3); // مش 5
+  // Allow the other concurrent request to finish before checking stock again
+  await pageA.waitForTimeout(1500);
+  expect(await getStock(productId)).toBe(3);
 
   await ctxA.close();
   await ctxB.close();
@@ -230,7 +227,7 @@ test("the order history page opens from an encoded id", async ({ page }) => {
 
 async function openFirstProductDialog(page: Page) {
   await page.goto("/");
-  // أول كارت منتج: مش بنعتمد على منتج بعينه لأن القايمة مكاشة
+  // Use the first card because the cached listing may contain unrelated products
   const card = page.locator('a[href^="/product/"]').first();
   await expect(card).toBeVisible();
   await card.click();
@@ -280,7 +277,7 @@ test("state-changing API routes reject cross-origin requests", async ({ page }) 
   const productId = await createTestProduct(null);
   await signup(page, uniqueEmail());
 
-  // الـ Origin ده اللي المتصفح هيحطه لو الطلب جه من موقع تاني
+  // Browsers set Origin when a request comes from another site
   const forgedRoutes = [
     ["post", "/api/cart/add"],
     ["delete", "/api/cart/delete"],
@@ -298,11 +295,9 @@ test("state-changing API routes reject cross-origin requests", async ({ page }) 
     expect(res.status(), `${method.toUpperCase()} ${url}`).toBe(403);
   }
 
-  // الطلب المزوّر مأثرش على حاجة
   const cart = await (await page.request.get("/api/cart")).json();
   expect(cart.items ?? []).toHaveLength(0);
 
-  // والطلب العادي لسه شغال
   expect((await page.request.post("/api/cart/add", { data: { productId } })).ok()).toBe(true);
 });
 
@@ -320,7 +315,6 @@ test("a customer can cancel a pending order but not one that is already paid", a
   await expect(page.getByText("ملغي")).toBeVisible();
   await expect(page.getByRole("button", { name: "إلغاء الطلب" })).toHaveCount(0);
 
-  // طلب تاني، والأدمن أكّد دفعه: العميل مبقاش يقدر يلغيه
   await addToCart(page, productId, 1);
   expect((await checkout(page)).status).toBe(200);
   await markPendingOrdersPaid(email);
@@ -337,7 +331,7 @@ test("a customer's orders are paginated and the older ones are reachable", async
     expect((await checkout(page)).status).toBe(200);
   }
 
-  // كل الطلبات pending، فكل واحد ليه زرار إلغاء: بنعدّ بيه الطلبات
+  // All orders are pending, so count their cancellation buttons to verify pagination
   const cancelButtons = page.getByRole("button", { name: "إلغاء الطلب" });
 
   await page.goto("/orders");

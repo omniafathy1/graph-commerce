@@ -12,7 +12,7 @@ export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 type TokenPayload = { customerId: string; email: string; sid: string };
 export type UserPayload = { customerId: string; email: string };
 
-/** بيتحقق من التوقيع بس (من غير داتابيز). مفيش جلسة هنا. */
+/** Verify the token signature only; this does not check the database session */
 export async function readToken(): Promise<TokenPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
@@ -23,7 +23,6 @@ export async function readToken(): Promise<TokenPayload | null> {
       token,
       process.env.JWT_SECRET!
     ) as Partial<TokenPayload>;
-    // توكنز قديمة من غير sid = غير صالحة
     if (!payload.customerId || !payload.email || !payload.sid) return null;
     return payload as TokenPayload;
   } catch {
@@ -31,9 +30,9 @@ export async function readToken(): Promise<TokenPayload | null> {
   }
 }
 
-/** المستخدم الحالي: التوقيع سليم والجلسة لسه موجودة في الداتابيز */
+/** Return the current user only when the token and database session are valid */
 export const getCurrentUser = cache(async (): Promise<UserPayload | null> => {
-  const token = await readToken(); // لازم cookies() تتنادى قبل Date.now()
+  const token = await readToken(); // Read cookies before calling Date.now()
 
   if (!token) return null;
 
@@ -47,7 +46,7 @@ export const getCurrentUser = cache(async (): Promise<UserPayload | null> => {
     if (records.length === 0) return null;
     return { customerId: token.customerId, email: token.email };
   } catch (error) {
-    // fail-closed: لو منقدرش نتأكد، مش مسجل دخول
+    // Fail closed: if the session cannot be verified, treat the user as signed out
     logger.error({ err: error }, "session lookup failed");
     return null;
   }
@@ -57,7 +56,7 @@ export async function createSession(customerId: string ,userAgent: string = ""):
   const sid = crypto.randomUUID();
   const now = Date.now();
 
-  // تنضيف الجلسات المنتهية لنفس العميل (من غير cron)
+  // Remove this customer's expired sessions at login; no scheduled cleanup runs
   await runQuery(
     `MATCH (c:Customer)-[:HAS_SESSION]->(s:Session)
      WHERE elementId(c) = $customerId AND s.expiresAt < $now
@@ -90,7 +89,7 @@ export async function revokeAllSessions(customerId: string): Promise<void> {
   );
 }
 
-// cache = لو اتنادت أكتر من مرة في نفس الطلب (layout + page)، الكويري تتنفذ مرة واحدة
+// React cache deduplicates calls from layouts and pages in the same request
 export const getAdminUser = cache(async (): Promise<UserPayload | null> => {
   await connection();
   const user = await getCurrentUser();
@@ -129,7 +128,7 @@ export async function listSessions(customerId: string): Promise<SessionInfo[]> {
   }));
 }
 
-/** بيلغي جلسة بس لو بتاعت العميل ده (حماية من IDOR) */
+/** Revoke a session only when it belongs to this customer, preventing IDOR */
 export async function revokeSessionForCustomer(
   customerId: string,
   sid: string
@@ -154,7 +153,7 @@ export async function revokeOtherSessions(
   );
 }
 
-// للصفحات: لو مش أدمن نعرض 404 (منكشفش إن /admin موجود أصلاً)
+// Return 404 for non-admins so the existence of admin routes is not disclosed
 export async function requireAdmin() {
   const admin = await getAdminUser();
   if (!admin) notFound();

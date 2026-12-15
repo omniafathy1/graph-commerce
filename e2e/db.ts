@@ -25,7 +25,7 @@ export async function run<T = unknown>(
   }
 }
 
-/** ينشئ منتج اختبار بمخزون محدد، ويرجّع الـ id */
+/** Create a test product with the given stock and return its ID */
 export async function createTestProduct(stock: number | null): Promise<string> {
   const name = `E2E Product ${Date.now()}`;
   const rows = await run<{ id: string }>(
@@ -48,7 +48,7 @@ export async function getStock(productId: string): Promise<number | null> {
   return neo4j.isInt(s) ? (s as { toNumber(): number }).toNumber() : Number(s);
 }
 
-/** ينضّف بيانات الاختبار بس (إيميل e2e- ومنتجات E2E) */
+/** Delete only test data identified by test email addresses and E2E product names */
 export async function cleanup(): Promise<void> {
   await run(
     `MATCH (o:Order)<-[:PLACED]-(c:Customer)
@@ -76,7 +76,10 @@ export async function cleanup(): Promise<void> {
   
     await resetLocalSignupLimit();
 }
-/** بيصفّر عدّاد الـ signup للـ IP المحلي بس. الداتابيز مشتركة مع الإنتاج، فمنلمسش IPs حقيقية */
+/**
+ * Clear signup counters only for local IP addresses. The database is shared with production,
+ * so never delete counters for real IP addresses.
+ */
 export async function resetLocalSignupLimit(): Promise<void> {
   await run(
     `MATCH (a:LoginAttempt)

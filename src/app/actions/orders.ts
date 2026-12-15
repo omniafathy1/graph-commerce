@@ -28,6 +28,5 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
   if (result === "changed") updateTag("stats");
   else logger.warn({ orderId, to, result }, "order status change rejected");
 
-  // الصفحة القديمة بتتحدّث وبتوري الحالة الحقيقية
   revalidatePath("/admin/orders");
 }

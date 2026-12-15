@@ -53,14 +53,13 @@ if (!isSameOriginRequest(request.headers)) {
     );
   }
 
-  // المفتاح متربط بالعميل، فمحدش يوصل لأوردر حد تاني بتخمين مفتاح
+  // Scope the key to its customer so it cannot expose another customer's order
   const scopedKey = `${user.customerId}|${key}`;
 
   try {
     const { orderId, replayed } = await runInTransaction(async (tx) => {
       const params = { customerId: user.customerId, scopedKey };
 
-      // 1) المحاولة دي اتنفذت قبل كده؟
       const existing = await tx.run(
         `MATCH (o:Order {idempotencyKey: $scopedKey}) RETURN elementId(o) AS orderId`,
         params
@@ -72,7 +71,6 @@ if (!isSameOriginRequest(request.headers)) {
         };
       }
 
-      // 2) العربة فيها حاجة؟
       const count = await tx.run(
         `MATCH (c:Customer)-[:HAS_IN_CART]->(p:Product)
          WHERE elementId(c) = $customerId
@@ -83,7 +81,7 @@ if (!isSameOriginRequest(request.headers)) {
         throw new EmptyCartError();
       }
 
-            // 2.5) خصم المخزون: لكل منتج، بترتيب ثابت (لتجنب deadlock)
+      // Deduct inventory in a stable product order to avoid deadlocks
       const items = await tx.run(
         `MATCH (c:Customer)-[cart:HAS_IN_CART]->(p:Product)
          WHERE elementId(c) = $customerId
@@ -93,7 +91,7 @@ if (!isSameOriginRequest(request.headers)) {
       );
 
       for (const row of items.records) {
-// Acquire the write lock first; without it, the condition may read a stale value.
+// Acquire the write lock first; otherwise the condition may read a stale value
          const deducted = await tx.run(
           `MATCH (p:Product) WHERE elementId(p) = $id
           SET p._lock = true
@@ -109,7 +107,6 @@ if (!isSameOriginRequest(request.headers)) {
         }
       }
 
-      // 3) إنشاء الأوردر (ومعاه المفتاح) وربط المنتجات
       const created = await tx.run(
         `
         MATCH (c:Customer) WHERE elementId(c) = $customerId
@@ -123,7 +120,6 @@ if (!isSameOriginRequest(request.headers)) {
         params
       );
 
-      // 4) تفريغ العربة
       await tx.run(
         `MATCH (c:Customer)-[r:HAS_IN_CART]->(:Product)
          WHERE elementId(c) = $customerId
@@ -137,21 +133,20 @@ if (!isSameOriginRequest(request.headers)) {
       };
     });
 
-    // بعد الـ commit، ومش بنعمله لو الأوردر قديم
+    // Invalidate stats only after commit and only for a newly created order
     if (!replayed) revalidateTag("stats", "max");
     
     log.info({ orderId, replayed }, "checkout completed");
 
     return NextResponse.json({ success: true, orderId });
   } catch (error) {
-    // أي فشل: ممكن طلب موازي بنفس المفتاح يكون نجح، فنسأل قبل ما نرجّع خطأ
+    // A concurrent request may have completed with this key, so check before failing
     try {
       const existingOrderId = await findOrderByKey(scopedKey);
       if (existingOrderId) {
         return NextResponse.json({ success: true, orderId: existingOrderId });
       }
     } catch {
-      // نكمّل للرد بالخطأ تحت
     }
 
         if (error instanceof OutOfStockError) {

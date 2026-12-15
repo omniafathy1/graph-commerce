@@ -4,8 +4,6 @@ import { getTotals, getTopProducts, getRevenueByCategory } from "../../../../lib
 
 const money = (n: number) => `${n.toLocaleString("en-US")} جنيه`;
 
-/* ---------- Skeletons (approximately the same size as the content) ---------- */
-
 function Block({ className }: { className: string }) {
   return <div className={`bg-gray-200 rounded animate-pulse ${className}`} />;
 }
@@ -29,8 +27,6 @@ function RowsSkeleton({ rows }: { rows: number }) {
     </div>
   );
 }
-
-/* ---------- Sections: each is async and fetches its own data ---------- */
 
 function Card({ label, value }: { label: string; value: string }) {
   return (
@@ -110,8 +106,6 @@ async function CategoryBars() {
   );
 }
 
-/* ---------- Page: checks admin access first, then renders the sections ---------- */
-
 export default function StatsPage() {
   return (
     <Suspense fallback={<CardsSkeleton />}>
@@ -121,7 +115,7 @@ export default function StatsPage() {
 }
 
 async function StatsContent() {
-  await requireAdmin(); // Before any streaming
+  await requireAdmin(); // Authorize before streaming any page content
 
   return (
     <main className="p-8 max-w-4xl mx-auto space-y-10">

@@ -17,7 +17,6 @@ export const useToastStore = create<ToastState>((set) => ({
     const id = nextId++;
     set((state) => ({ toasts: [...state.toasts, { id, message, type }] }));
 
-    // يختفي لوحده بعد 3 ثواني
     setTimeout(() => {
       set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
     }, 3000);

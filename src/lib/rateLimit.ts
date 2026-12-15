@@ -3,7 +3,7 @@ import { toNum } from "./toNum";
 
 export const WINDOW_MS = 15 * 60 * 1000;
 
-/** الانتظار المتبقي بالثواني (دالة نقية، متختبرة) */
+/** Return the remaining wait time in seconds */
 export function retryAfterSeconds(
   windowStart: number,
   now: number,
@@ -14,7 +14,7 @@ export function retryAfterSeconds(
 
 export type LimitResult = { allowed: boolean; retryAfterSec: number };
 
-/** هل المفتاح تجاوز الحد؟ (قراءة بس، مش بتزوّد) */
+/** Check whether a key has reached its limit without incrementing its count */
 export async function checkLimit(
   key: string,
   max: number,
@@ -41,7 +41,7 @@ export async function checkLimit(
 }
 
 
-/** سجّل محاولة فاشلة: نافذة جديدة أو زيادة الحالية (atomic) */
+/** Record a failed attempt atomically, starting or incrementing the current window */
 export async function recordFailure(
   key: string,
   windowMs: number = WINDOW_MS
@@ -57,7 +57,7 @@ export async function recordFailure(
   );
 }
 
-/** امسح العدّاد بعد نجاح الدخول */
+/** Clear the failed-attempt counter after a successful login */
 export async function clearFailures(key: string): Promise<void> {
   await runQuery(`MATCH (a:LoginAttempt {key: $key}) DETACH DELETE a`, { key });
 }

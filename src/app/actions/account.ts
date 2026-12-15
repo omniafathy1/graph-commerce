@@ -17,7 +17,7 @@ export async function revokeSessionAction(formData: FormData): Promise<void> {
   if (!user || !token) redirect("/login");
 
   const sid = String(formData.get("sessionId") ?? "");
-  // الجلسة الحالية بتتقفل بالـ logout مش من هنا
+  // The current session is ended through logout, not this action
   if (!sid || sid === token.sid) return;
 
   await revokeSessionForCustomer(user.customerId, sid);

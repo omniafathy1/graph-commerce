@@ -52,9 +52,10 @@ export async function signupAction(
       logger.warn({ ip, reason: "signup_rate_limited" }, "signup blocked");
       return { error: `محاولات كتير. حاول بعد ${Math.ceil(limit.retryAfterSec / 60)} دقيقة.` };
     }
-    await recordFailure(signupKey, HOUR); // بنعدّ كل محاولة
+    await recordFailure(signupKey, HOUR);
   } catch (error) {
-    logger.error({ err: error }, "signup rate limit failed"); // fail-open
+    // Keep signup available if rate limiting fails
+    logger.error({ err: error }, "signup rate limit failed");
   }
 
   let customerId: string;
@@ -97,13 +98,12 @@ export async function loginAction(
   if (!parsed.ok) return { error: parsed.error };
   const { email, password } = parsed.data;
 
-  // المفاتيح: الإيميل بحروف صغيرة عشان محدش يتحايل بتغيير الحالة
+  // Normalize email keys so case changes cannot bypass the rate limit
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
   const emailKey = `login:email:${email}`;
   const ipKey = `login:ip:${ip}`;
 
-  // 1) هل محظور؟ (fail-open: لو الـ limiter نفسه وقع، منمنعش الـ login)
   try {
     const [byEmail, byIp] = await Promise.all([
       checkLimit(emailKey, MAX_BY_EMAIL),
@@ -120,7 +120,6 @@ export async function loginAction(
     logger.error({ err: error }, "Rate limit check failed");
   }
 
-  // 2) التحقق من الباسورد
   let customerId: string;
   try {
     const records = await runQuery(
@@ -133,7 +132,7 @@ export async function loginAction(
     const valid = hashed ? await bcrypt.compare(password, hashed) : false;
 
     if (!valid) {
-      // بنسجّل الفشل لأي إيميل، موجود أو لأ (عشان منكشفش مين مسجل)
+      // Record failures for unknown emails too, preventing account enumeration
       try {
         await Promise.all([recordFailure(emailKey), recordFailure(ipKey)]);
       } catch (error) {
@@ -146,7 +145,6 @@ export async function loginAction(
     return { error: "حصل خطأ، حاول تاني" };
   }
 
-  // 3) نجح: امسح عدّاد الإيميل (مش بتاع الـ IP)
   try {
     await clearFailures(emailKey);
   } catch (error) {
@@ -176,7 +174,7 @@ export async function logoutAction() {
   redirect("/");
 }
 
-/** يخرج من كل الأجهزة */
+/** Log out all devices for the current user */
 export async function logoutAllAction() {
   const user = await getCurrentUser();
   if (user) {

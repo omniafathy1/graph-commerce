@@ -63,7 +63,7 @@ async function ProductPageContent({
   const { id: rawId } = await params;
   const id = decodeRouteParam(rawId);
 
-  // الضروري: بنستناه، ولو مش موجود 404 حقيقي (قبل أي streaming)
+  // Await the lookup before streaming so a missing product returns a 404
   const product = await getProduct(id);
   if (!product) notFound();
 
@@ -76,7 +76,7 @@ async function ProductPageContent({
       <AddToCartButton id={product.id} />
 
       <div className="mt-8">
-        {/* الإضافي: بيتحمل بعدين من غير ما يعطّل باقي الصفحة */}
+        {/* Load related products separately so they do not block the main page */}
         <Suspense fallback={<RelatedSkeleton />}>
           <RelatedProducts id={id} />
         </Suspense>

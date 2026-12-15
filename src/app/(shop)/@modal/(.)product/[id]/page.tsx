@@ -36,7 +36,7 @@ async function ProductModalContent({
       <p className="text-xl font-bold mb-4">{product.price} جنيه</p>
       <div className="flex items-center gap-4">
         <AddToCartButton id={product.id} />
-        {/* <a> عادية عن قصد: تعمل hard navigation فتتخطى الـ intercept وتفتح الصفحة الكاملة */}
+        {/* A plain anchor bypasses the route intercept and opens the full page */}
         <a href={`/product/${product.id}`} className="text-sm text-blue-600 underline">
           الصفحة الكاملة
         </a>
