@@ -3,7 +3,7 @@ import Link from "next/link";
 import { runQuery } from "../../../../lib/db";
 import { toNum } from "../../../../lib/toNum";
 import { requireAdmin } from "../../../../lib/auth";
-import { decodeCursor, paginate, type Cursor } from "../../../../lib/pagination";
+import { cursorQueryParams, decodeCursor, paginate, type Cursor } from "../../../../lib/pagination";
 import {
   ACTION_LABELS,
   isOrderStatus,
@@ -12,6 +12,7 @@ import {
   type OrderStatus,
 } from "../../../../lib/orderStatus";
 import { updateOrderStatusAction } from "../../../actions/orders";
+import PaginationNav from "../../../../../src/app/PaginationNav";
 
 const PAGE_SIZE = 20;
 
@@ -38,12 +39,8 @@ async function getOrders(cursor: Cursor | null): Promise<AdminOrder[]> {
     ORDER BY createdAt DESC, id DESC
     LIMIT toInteger($limit)
     `,
-    {
-      hasCursor: cursor !== null,
-      at: cursor?.at ?? 0,
-      id: cursor?.id ?? "",
-      limit: PAGE_SIZE + 1, 
-    }
+    cursorQueryParams(cursor, PAGE_SIZE)
+
   );
 
   return records.map((r) => {
@@ -143,25 +140,7 @@ async function AdminOrdersContent({
         </div>
       )}
 
-      <nav className="mt-6 flex items-center justify-between text-sm">
-        {cursor ? (
-          <Link href="/admin/orders" className="text-blue-700 underline">
-            الصفحة الأولى
-          </Link>
-        ) : (
-          <span />
-        )}
-        {nextCursor ? (
-          <Link
-            href={`/admin/orders?cursor=${nextCursor}`}
-            className="text-blue-700 underline"
-          >
-            الطلبات الأقدم
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      <PaginationNav basePath="/admin/orders" hasCursor={cursor !== null} nextCursor={nextCursor} />
     </main>
   );
 }

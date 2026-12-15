@@ -146,7 +146,7 @@ CI runs lint, unit tests, a build and the end-to-end suite against a throwaway N
 
 - There is no payment provider: an admin confirms payment manually, and customers can cancel an order only while it is pending.
 - Order history is visible to admins only, and events are append-only by convention, not tamper-proof.
-- The admin orders list is paginated; a customer's own order list is not.
+- Order lists (admin and customer) are paginated with a keyset cursor shared through one helper; the product catalog is not, because it was measured at 14 products.
 - The CSP allows `'unsafe-inline'` scripts, so it does not protect against injected inline XSS; a strict policy would require dynamic rendering.
 - Idempotency covers retries of the same attempt, not two tabs that generate different keys. Stock is deducted at checkout, so carts do not reserve items.
 - The locking technique is verified on Neo4j; CognoDB's isolation level is not documented here, so its behavior was only observed.

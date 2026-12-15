@@ -42,3 +42,13 @@ export function paginate<T extends { id: string; createdAt: number }>(
       hasNext && last ? encodeCursor({ at: last.createdAt, id: last.id }) : null,
   };
 }
+
+/** Keyset query parameters: send neutral defaults instead of null when no cursor is provided */
+export function cursorQueryParams(cursor: Cursor | null, pageSize: number) {
+  return {
+    hasCursor: cursor !== null,
+    at: cursor?.at ?? 0,
+    id: cursor?.id ?? "",
+    limit: pageSize + 1, 
+  };
+}
