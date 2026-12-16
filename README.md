@@ -112,6 +112,18 @@ For the architecture diagram and the decision records behind this project, see [
 CI runs lint, unit tests, a build and the end-to-end suite against a throwaway Neo4j container, repeating the concurrency tests five times. A green CI run proves the code on Neo4j; the suite is also run locally against CognoDB.
 
 
+## Neo4j for end-to-end tests (same database as CI)
+
+The suite can run against any Neo4j 5 instance, for example a free AuraDB instance. Create a git-ignored `.env.neo4j` with `COGNO_URI`, `COGNO_USERNAME`, `COGNO_PASSWORD` and a `JWT_SECRET`, then:
+
+```bash
+npm run db:init:neo4j     # constraints and starter categories
+npm run test:e2e:neo4j    # stop any running dev server first
+```
+
+Use an instance that holds no real data: the tests write and delete `e2e-` prefixed records. `PROFILE` works on Neo4j but not on CognoDB.
+
+
 ## Design decisions
 
 - **Soft delete:** products are hidden with an `active` flag instead of being deleted, so past orders stay intact.

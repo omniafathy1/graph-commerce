@@ -12,7 +12,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:init": "node --env-file-if-exists=.env.local scripts/init-db.mjs"
+    "db:init:neo4j": "node --env-file=.env.neo4j scripts/init-db.mjs",
+    "test:e2e:neo4j": "node --env-file=.env.neo4j node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
