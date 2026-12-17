@@ -50,6 +50,14 @@ export async function getStock(productId: string): Promise<number | null> {
 
 /** Delete only test data identified by test email addresses and E2E product names */
 export async function cleanup(): Promise<void> {
+  // Events and outbox messages hang off the order: delete them first or they are left orphaned
+  for (const rel of ["HAS_EVENT", "HAS_OUTBOX"]) {
+    await run(
+      `MATCH (c:Customer)-[:PLACED]->(o:Order)-[:${rel}]->(x)
+       WHERE c.email STARTS WITH 'e2e-' AND c.email ENDS WITH '@test.local'
+       DETACH DELETE x`
+    );
+  }
   await run(
     `MATCH (o:Order)<-[:PLACED]-(c:Customer)
      WHERE c.email STARTS WITH 'e2e-' AND c.email ENDS WITH '@test.local'
@@ -98,5 +106,14 @@ export async function markPendingOrdersPaid(email: string): Promise<void> {
      WHERE coalesce(o.status, 'pending') = 'pending'
      SET o.status = 'paid'`,
     { email }
+  );
+}
+
+export async function getOutboxMessages(orderId: string) {
+  return run<{ type: string; status: string; payload: string }>(
+    `MATCH (o:Order)-[:HAS_OUTBOX]->(m:OutboxMessage) WHERE elementId(o) = $orderId
+     RETURN m.type AS type, m.status AS status, m.payload AS payload
+     ORDER BY m.createdAt`,
+    { orderId }
   );
 }

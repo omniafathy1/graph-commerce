@@ -6,6 +6,7 @@ const statements = [
   "CREATE CONSTRAINT product_idempotency_unique IF NOT EXISTS FOR (p:Product) REQUIRE p.idempotencyKey IS UNIQUE",
   "CREATE CONSTRAINT session_id_unique IF NOT EXISTS FOR (s:Session) REQUIRE s.id IS UNIQUE",
   "CREATE CONSTRAINT login_attempt_key_unique IF NOT EXISTS FOR (a:LoginAttempt) REQUIRE a.key IS UNIQUE",
+  "CREATE CONSTRAINT outbox_message_id_unique IF NOT EXISTS FOR (m:OutboxMessage) REQUIRE m.id IS UNIQUE",
   "MERGE (:Category {name: 'Electronics'})",
   "MERGE (:Category {name: 'Clothing'})",
 ];
