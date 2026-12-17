@@ -5,6 +5,7 @@ import {
   type Actor,
   type OrderStatus,
 } from "./orderStatus";
+import { orderStatusMessage } from "./outbox";
 
 export type ChangeResult = "changed" | "not_found" | "not_allowed" | "conflict";
 
@@ -56,13 +57,35 @@ export async function changeOrderStatus(
   );
   if (updated.records.length === 0) return "conflict";
 
+    // The event and the outbox message are written together with the status change
+  const message = orderStatusMessage({
+    orderId,
+    fromStatus: current,
+    toStatus: to,
+    actor,
+  });
+
   // Write the event only after the compare-and-set succeeds, in the same transaction
   await tx.run(
     `MATCH (o:Order) WHERE elementId(o) = $orderId
      CREATE (e:OrderEvent {id: $eventId, fromStatus: $current, toStatus: $to,
                            actor: $actor, actorId: $actorId, at: timestamp()})
-     CREATE (o)-[:HAS_EVENT]->(e)`,
-    { orderId, eventId: crypto.randomUUID(), current, to, actor, actorId }
+     CREATE (o)-[:HAS_EVENT]->(e)
+     CREATE (m:OutboxMessage {id: $messageId, type: $messageType, payload: $payload,
+                              status: 'pending', attempts: 0,
+                              nextAttemptAt: timestamp(), createdAt: timestamp()})
+     CREATE (o)-[:HAS_OUTBOX]->(m)`,
+    {
+      orderId,
+      eventId: crypto.randomUUID(),
+      current,
+      to,
+      actor,
+      actorId,
+      messageId: crypto.randomUUID(),
+      messageType: message.type,
+      payload: message.payload,
+    }
   );
 
   // Cancellation restores stock; null means unlimited stock and is left unchanged

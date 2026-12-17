@@ -1,5 +1,5 @@
 import { test, expect , type Page } from "@playwright/test";
-import { cleanup, createTestProduct, getStock, makeAdmin, markPendingOrdersPaid, resetLocalSignupLimit } from "./db";
+import { cleanup, createTestProduct, getOutboxMessages, getStock, makeAdmin, markPendingOrdersPaid, resetLocalSignupLimit } from "./db";
 import { addToCart, checkout, signup, uniqueEmail , login} from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -149,7 +149,8 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await signup(page, email);
   await addToCart(page, productId, 2);
 
-  expect((await checkout(page)).status).toBe(200);
+  const { status, body } = await checkout(page);
+  expect(status).toBe(200);
   expect(await getStock(productId)).toBe(1);
 
   await makeAdmin(email);
@@ -169,6 +170,13 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await expect(page.getByRole("heading", { name: "سجل الطلب" })).toBeVisible();
   await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
   await expect(page.locator("ol").getByText(email)).toBeVisible();
+
+  const messages = await getOutboxMessages(body.orderId);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toMatchObject({ type: "order_status_changed", status: "pending" });
+  expect(JSON.parse(messages[0].payload)).toMatchObject({
+    fromStatus: "pending", toStatus: "cancelled", actor: "admin",
+  });
 });
 
 test("cancelling the same order twice at once restores stock only once", async ({ browser }) => {
@@ -180,7 +188,8 @@ test("cancelling the same order twice at once restores stock only once", async (
   const pageA = await ctxA.newPage();
   await signup(pageA, email);
   await addToCart(pageA, productId, 2);
-  expect((await checkout(pageA)).status).toBe(200);
+  const { status, body } = await checkout(pageA);
+  expect(status).toBe(200);
   expect(await getStock(productId)).toBe(1);
 
   await makeAdmin(email);
@@ -205,6 +214,7 @@ test("cancelling the same order twice at once restores stock only once", async (
   await expect.poll(() => getStock(productId)).toBe(3);
   // Allow the other concurrent request to finish before checking stock again
   await pageA.waitForTimeout(1500);
+  expect(await getOutboxMessages(body.orderId)).toHaveLength(1);
   expect(await getStock(productId)).toBe(3);
 
   await ctxA.close();

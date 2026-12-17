@@ -137,4 +137,33 @@ describe("changeOrderStatus", () => {
     expect(first).toContain("_lock");
     expect(first).toContain("PLACED");
   });
+
+  it("writes the outbox message in the same statement as the event", async () => {
+    const { tx, run } = fakeTx([statusRow("pending"), oneRow, noRows]);
+    await changeOrderStatus(tx, {
+      orderId: "o1", to: "paid", actor: "admin", actorId: "admin-1",
+    });
+
+    const query = String(run.mock.calls[2][0]);
+    expect(query).toContain("OrderEvent");
+    expect(query).toContain("OutboxMessage");
+
+    const params = run.mock.calls[2][1] as Record<string, unknown>;
+    expect(JSON.parse(String(params.payload))).toEqual({
+      orderId: "o1", fromStatus: "pending", toStatus: "paid", actor: "admin",
+    });
+    expect(params.messageId).not.toBe(params.eventId);
+  });
+
+  it.each([
+    ["a missing order", [noRows]],
+    ["a forbidden transition", [statusRow("shipped")]],
+    ["a conflicting update", [statusRow("pending"), noRows]],
+  ])("writes no outbox message for %s", async (_name, responses) => {
+    const { tx, run } = fakeTx(responses);
+    await changeOrderStatus(tx, {
+      orderId: "o1", to: "cancelled", actor: "admin", actorId: "admin-1",
+    });
+    expect(ran(run, "OutboxMessage")).toBe(false);
+  });
 });
