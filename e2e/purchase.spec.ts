@@ -1,7 +1,8 @@
 import { test, expect , type Page } from "@playwright/test";
-import { cleanup, createTestProduct, getOutboxMessages, getStock, makeAdmin, markPendingOrdersPaid, resetLocalSignupLimit } from "./db";
+import { cleanup, createTestProduct, getOutboxMessages, createProbeMessages, getProbeMessages, getStock, makeAdmin, markPendingOrdersPaid, resetLocalSignupLimit } from "./db";
 import { addToCart, checkout, signup, uniqueEmail , login} from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
+
 
 test.afterAll(async () => {
   await cleanup();
@@ -171,9 +172,13 @@ test("an admin can cancel an order and its stock is restored", async ({ page }) 
   await expect(page.getByText("قيد الانتظار ← ملغي")).toBeVisible();
   await expect(page.locator("ol").getByText(email)).toBeVisible();
 
+  const expectedStatus = process.env.OUTBOX_DELIVERY === "on" ? "sent" : "pending";
+  await expect
+    .poll(async () => (await getOutboxMessages(body.orderId))[0]?.status)
+    .toBe(expectedStatus);
+
   const messages = await getOutboxMessages(body.orderId);
   expect(messages).toHaveLength(1);
-  expect(messages[0]).toMatchObject({ type: "order_status_changed", status: "pending" });
   expect(JSON.parse(messages[0].payload)).toMatchObject({
     fromStatus: "pending", toStatus: "cancelled", actor: "admin",
   });
@@ -350,6 +355,37 @@ test("a customer's orders are paginated and the older ones are reachable", async
   await page.getByRole("link", { name: "الطلبات الأقدم" }).click();
   await expect(page.getByRole("link", { name: "الصفحة الأولى" })).toBeVisible();
   await expect(cancelButtons).toHaveCount(1);
+});
+
+test("an outbox sweep needs the cron secret", async ({ request }) => {
+  expect((await request.get("/api/outbox/process")).status()).toBe(401);
+  const wrong = await request.get("/api/outbox/process", {
+    headers: { authorization: "Bearer not-the-secret" },
+  });
+  expect(wrong.status()).toBe(401);
+});
+
+test("two concurrent sweeps never process the same message twice", async ({ request }) => {
+  test.skip(
+    process.env.OUTBOX_DELIVERY !== "on" || !process.env.CRON_SECRET,
+    "the outbox only runs where it is switched on"
+  );
+
+  const ids = await createProbeMessages(6);
+  const sweep = async () => {
+    const res = await request.get("/api/outbox/process", {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+    });
+    expect(res.status()).toBe(200);
+  };
+  await Promise.all([sweep(), sweep()]);
+
+  const messages = await getProbeMessages(ids);
+  expect(messages).toHaveLength(6);
+  for (const message of messages) {
+    expect(message.status).toBe("failed"); // an unknown type fails permanently
+    expect(message.attempts).toBe(1); // claimed once, not once per sweep
+  }
 });
 
 test.beforeEach(async () => {

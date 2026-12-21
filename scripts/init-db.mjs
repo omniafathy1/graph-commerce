@@ -9,6 +9,7 @@ const statements = [
   "CREATE CONSTRAINT outbox_message_id_unique IF NOT EXISTS FOR (m:OutboxMessage) REQUIRE m.id IS UNIQUE",
   "MERGE (:Category {name: 'Electronics'})",
   "MERGE (:Category {name: 'Clothing'})",
+  "CREATE INDEX outbox_status IF NOT EXISTS FOR (m:OutboxMessage) ON (m.status)",
 ];
 
 const { COGNO_URI, COGNO_USERNAME, COGNO_PASSWORD } = process.env;

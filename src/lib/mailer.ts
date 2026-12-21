@@ -21,3 +21,8 @@ export const consoleMailer: Mailer = {
     );
   },
 };
+
+/** A real provider would be chosen here from the environment. */
+export function getMailer(): Mailer {
+  return consoleMailer;
+}

@@ -67,6 +67,8 @@ For the architecture diagram and the decision records behind this project, see [
    | `COGNO_URI` | Bolt connection URI of your instance |
    | `COGNO_USERNAME` / `COGNO_PASSWORD` | Database credentials |
    | `JWT_SECRET` | Long random string, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+   | `CRON_SECRET` | Bearer token secret used to authorize cron requests |
+   | `OUTBOX_DELIVERY` | Enables outbox delivery (`on` only in environments that can consume messages) |
 
 3. Initialize the schema (unique constraints and two starter categories). It is safe to run repeatedly:
 
@@ -109,7 +111,7 @@ For the architecture diagram and the decision records behind this project, see [
 | `npm test` | Vitest unit tests for pure logic: validation, cursors, the order state machine, the CSP builder and more. Order status changes are tested against a fake transaction. |
 | `npm run test:e2e` | Playwright against the real app and the configured database. It seeds and deletes only `e2e-` prefixed data. |
 
-CI runs lint, unit tests, a build and the end-to-end suite against a throwaway Neo4j container, repeating the concurrency tests five times. A green CI run proves the code on Neo4j; the suite is also run locally against CognoDB.
+On Neo4j 5.26 (the CI image) a conditional update acted on a stale read after waiting for a lock, a lost update: removing the lock made the oversell test fail on its first run in CI. The same tests did not fail in 50 runs against a newer AuraDB release, with or without the lock, so a pass there proves nothing.
 
 
 ## Neo4j for end-to-end tests (AuraDB currently runs a newer Neo4j release than the `neo4j:5.26` image used in CI, so a pass there does not prove identical behavior)
@@ -148,10 +150,11 @@ Use an instance that holds no real data: the tests write and delete `e2e-` prefi
 - **Who may change an order:** whether a transition is valid, who may perform it, and whether the order belongs to the caller are separate checks inside one transaction-aware function used by both the admin and the customer. Another customer's order id behaves exactly like a missing one, and the function is unit-tested with a fake transaction.
 - **Order history:** every successful status change creates an append-only `OrderEvent` in the same transaction as the change and the stock restore, so rejected or conflicting changes leave no record and a repeated cancel cannot create duplicates. The actor's id is stored and the email is resolved when the history is read.
 - **Keyset pagination for orders:** the admin orders list pages through a cursor made of the last row's creation time and id, so new orders do not shift later pages and the cost does not grow with the page number. The cursor comes from the URL, so it is validated, and an invalid one falls back to the first page. The product catalog is not paginated because it was measured at 14 products.
-- **Lock before check:** Neo4j runs at read committed, so a conditional update can act on a stale read after waiting for a lock. Stock deduction, order status changes and the product version check take the node's write lock first and only then evaluate their condition. The concurrency end-to-end tests run against Neo4j in CI, five times each.
+- **Lock before check:** On Neo4j 5.26 (the CI image) a conditional update was observed acting on a stale read after waiting for a lock, a lost update. The same concurrency tests did not fail in 50 runs against a newer AuraDB release, with or without the lock, so a pass there proves nothing. Stock deduction, order status changes and the product version check take the node's write lock first and only then evaluate their condition. The concurrency end-to-end tests run against Neo4j in CI, five times each.
 - **Accessible dialog:** the quick-view modal is a labelled `role="dialog"` that moves focus in, keeps Tab inside, locks page scroll and returns focus to the card that opened it. The navigation logic is a pure function with unit tests, and Playwright checks the focus behavior and runs axe on the dialog. Automated checks cover only part of accessibility, so keyboard behavior is also tested by hand.
 - **CSRF defense in depth:** the session cookie is `SameSite=Lax`, Server Actions are checked by Next.js, and the state-changing route handlers reject requests whose `Origin` does not match the host. Requests without an `Origin` header (non-browser clients) are allowed because they do not carry a victim's cookies.
 - **Validation at the boundary:** form fields and JSON bodies are parsed with Zod schemas that return typed data or a message, drop unknown keys and normalize emails. Passwords are limited to the 72 bytes bcrypt uses, counted in bytes, and are never trimmed. The product form was refactored under its existing unit tests, which passed unchanged.
+- **Transactional outbox:** a status change writes its outbox message in the same statement as the change and the audit event, so a rejected or conflicting change leaves no message and a double cancel yields exactly one. Delivery claims messages with a lease (taking the write lock first), retries with exponential backoff and jitter, fails unrecoverable messages at once, and is at-least-once, so the provider receives a stable idempotency key. The worker runs only where `OUTBOX_DELIVERY=on`.
 
 
 ## Known limitations and next steps
@@ -165,3 +168,4 @@ Use an instance that holds no real data: the tests write and delete `e2e-` prefi
 - The login limiter uses a fixed window and trusts `x-forwarded-for`, so the per-IP limit can be bypassed.
 - Categories and related products are managed with Cypher, not from the UI.
 - The Origin check trusts the `Origin` and `x-forwarded-host` headers as provided by the platform proxy; behind a different proxy this needs review.
+- Emails are not sent: the mailer logs the send without the address. On Vercel's free plan the scheduled sweep runs once a day, so retries of failed messages can take up to a day; delivery on the first attempt happens right after the commit. Sent messages are never purged.

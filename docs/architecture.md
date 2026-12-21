@@ -124,6 +124,7 @@ flowchart LR
 - (-) Idempotency covers retries of the same attempt, not two tabs that generate different keys.
 - (-) Stock is deducted at checkout, so items in a cart are not reserved.
 - (-) An admin who loses an optimistic-locking race has to reload and redo the edit.
+- (-) On Neo4j 5.26 (the CI image) a conditional update acted on a stale read after waiting for a lock, a lost update: removing the lock made the oversell test fail on its first run in CI. The same tests did not fail in 50 runs against a newer AuraDB release, with or without the lock, so a pass there proves nothing.
 
 ## ADR-005: End-to-end tests on a real database, CI on a throwaway one
 
@@ -164,3 +165,24 @@ flowchart LR
 - (-) Append-only by convention, not by enforcement: an audit aid, not a tamper-proof ledger.
 - (-) Order creation is not an event, so the history starts from the order's creation time.
 - (-) Admin-only for now.
+
+## ADR-007: Deliver notifications through a transactional outbox
+
+**Status:** Accepted
+
+**Context.** A status change must notify the customer. Sending inside the transaction can notify about a change that is rolled back or retried, and sending after the commit loses the notification if the send fails.
+
+**Decision.** Write an `OutboxMessage` in the same statement as the status change and the audit event. A worker claims due messages with a lease, taking the write lock first, delivers them through a mailer interface, and records the outcome: retry with exponential backoff and jitter, fail permanently for unrecoverable messages, give up after five attempts. It runs right after the commit and from a scheduled sweep protected by a secret, and only where explicitly enabled.
+
+**Alternatives considered.**
+- Send inside the transaction: not atomic with the database, and a retried transaction sends twice.
+- Send after the commit with no record: a failed send is lost.
+- A managed queue: not evaluated here.
+
+**Consequences.**
+- (+) No notification for a change that did not happen, and none lost when a send fails.
+- (+) Concurrent workers never claim the same message, covered by an end-to-end test.
+- (-) At-least-once: the same message can be delivered twice, so the provider needs an idempotency key.
+- (-) On the free plan the scheduled sweep runs daily, so retries can be delayed by up to a day.
+- (-) Sent messages accumulate until a retention job exists.
+- (-) The mailer is a console implementation, so no real email is sent.
