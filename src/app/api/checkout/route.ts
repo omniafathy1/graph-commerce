@@ -94,8 +94,7 @@ if (!isSameOriginRequest(request.headers)) {
 // Acquire the write lock first; otherwise the condition may read a stale value
          const deducted = await tx.run(
           `MATCH (p:Product) WHERE elementId(p) = $id
-          SET p._lock = true
-          REMOVE p._lock
+
           WITH p
           WHERE p.stock IS NULL OR p.stock >= $qty
           SET p.stock = CASE WHEN p.stock IS NULL THEN null ELSE p.stock - $qty END
