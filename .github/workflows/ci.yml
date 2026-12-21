@@ -67,6 +67,8 @@ jobs:
       COGNO_USERNAME: neo4j
       COGNO_PASSWORD: ci-only-password
       JWT_SECRET: ci-only-not-a-real-secret
+      CRON_SECRET: ci-only-cron-secret
+      OUTBOX_DELIVERY: "on"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,7 +81,7 @@ jobs:
       - run: npm run build
       - run: npm run test:e2e
       - name: Repeat the concurrency tests
-        run: npx playwright test --grep "oversell|twice at once" --repeat-each=5
+        run: npx playwright test --grep "oversell|twice at once|concurrent sweeps" --repeat-each=5
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

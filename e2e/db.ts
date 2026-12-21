@@ -81,6 +81,7 @@ export async function cleanup(): Promise<void> {
      WHERE a.key CONTAINS 'e2e-' AND a.key CONTAINS '@test.local'
      DETACH DELETE a`
   );
+  await run(`MATCH (m:OutboxMessage {type: 'e2e_probe'}) DETACH DELETE m`);
   
     await resetLocalSignupLimit();
 }
@@ -116,4 +117,29 @@ export async function getOutboxMessages(orderId: string) {
      ORDER BY m.createdAt`,
     { orderId }
   );
+}
+
+const asNumber = (value: unknown): number =>
+  neo4j.isInt(value) ? (value as { toNumber(): number }).toNumber() : Number(value);
+
+/** Messages of an unknown type: the worker fails them permanently after one claim. */
+export async function createProbeMessages(count: number): Promise<string[]> {
+  const ids = Array.from({ length: count }, () => `e2e-probe-${crypto.randomUUID()}`);
+  await run(
+    `UNWIND $ids AS id
+     CREATE (:OutboxMessage {id: id, type: 'e2e_probe', payload: '{}', status: 'pending',
+                             attempts: 0, nextAttemptAt: timestamp() - 1000,
+                             createdAt: timestamp()})`,
+    { ids }
+  );
+  return ids;
+}
+
+export async function getProbeMessages(ids: string[]) {
+  const rows = await run<{ id: string; status: string; attempts: unknown }>(
+    `MATCH (m:OutboxMessage) WHERE m.id IN $ids
+     RETURN m.id AS id, m.status AS status, m.attempts AS attempts`,
+    { ids }
+  );
+  return rows.map((r) => ({ ...r, attempts: asNumber(r.attempts) }));
 }

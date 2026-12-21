@@ -6,6 +6,9 @@ import { runInTransaction } from "../../lib/db";
 import { logger } from "../../lib/logger";
 import { changeOrderStatus } from "../../lib/orders";
 import { isOrderStatus } from "../../lib/orderStatus";
+import { processOutbox } from "@/src/lib/outboxProcessor";
+import { after } from "next/server";
+
 
 export async function updateOrderStatusAction(formData: FormData): Promise<void> {
     const admin = await getAdminUser();
@@ -25,8 +28,13 @@ export async function updateOrderStatusAction(formData: FormData): Promise<void>
     throw error;
   }
 
-  if (result === "changed") updateTag("stats");
-  else logger.warn({ orderId, to, result }, "order status change rejected");
+    if (result === "changed") {
+    updateTag("stats");
+    // After the response: deliver without making the admin or customer wait
+    after(() => processOutbox());
+  } else {
+    logger.warn({ orderId, to, result }, "order status change rejected");
+  }
 
   revalidatePath("/admin/orders");
 }

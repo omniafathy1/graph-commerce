@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { decodeCursor, encodeCursor, paginate } from "./pagination";
+import {
+  cursorQueryParams,
+  decodeCursor,
+  encodeCursor,
+  paginate,
+} from "./pagination";
 
 const row = (id: string, createdAt: number) => ({ id, createdAt });
 const raw = (value: unknown) =>
@@ -62,5 +67,29 @@ describe("paginate", () => {
 
   it("handles an empty result", () => {
     expect(paginate([], 20)).toEqual({ items: [], nextCursor: null });
+  });
+});
+
+describe("cursorQueryParams", () => {
+  it("sends neutral values when there is no cursor", () => {
+    expect(cursorQueryParams(null, 20)).toEqual({
+      hasCursor: false,
+      at: 0,
+      id: "",
+      limit: 21,
+    });
+  });
+
+  it("passes the cursor values through", () => {
+    expect(cursorQueryParams({ at: 5, id: "x" }, 10)).toEqual({
+      hasCursor: true,
+      at: 5,
+      id: "x",
+      limit: 11,
+    });
+  });
+
+  it("always asks for one extra row", () => {
+    expect(cursorQueryParams(null, 1).limit).toBe(2);
   });
 });
