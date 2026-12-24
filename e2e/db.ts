@@ -83,16 +83,18 @@ export async function cleanup(): Promise<void> {
   );
   await run(`MATCH (m:OutboxMessage {type: 'e2e_probe'}) DETACH DELETE m`);
   
-    await resetLocalSignupLimit();
+    await resetLocalRateLimits();
 }
 /**
  * Clear signup counters only for local IP addresses. The database is shared with production,
  * so never delete counters for real IP addresses.
  */
-export async function resetLocalSignupLimit(): Promise<void> {
+/** Resets the counters of the local IP only: the database may hold real data. */
+export async function resetLocalRateLimits(): Promise<void> {
   await run(
     `MATCH (a:LoginAttempt)
-     WHERE a.key IN ['signup:ip:::1', 'signup:ip:127.0.0.1', 'signup:ip:unknown']
+     WHERE a.key IN ['signup:ip:::1', 'signup:ip:127.0.0.1', 'signup:ip:unknown',
+                     'login:ip:::1', 'login:ip:127.0.0.1', 'login:ip:unknown']
      DETACH DELETE a`
   );
 }

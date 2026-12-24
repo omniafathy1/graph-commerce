@@ -14,47 +14,53 @@ export function retryAfterSeconds(
 
 export type LimitResult = { allowed: boolean; retryAfterSec: number };
 
-/** Check whether a key has reached its limit without incrementing its count */
-export async function checkLimit(
-  key: string,
-  max: number,
-  windowMs: number = WINDOW_MS
-): Promise<LimitResult> {
-  const now = Date.now();
-  const records = await runQuery(
-    `MATCH (a:LoginAttempt {key: $key})
-     WHERE a.windowStart > $cutoff
-     RETURN a.count AS count, a.windowStart AS windowStart`,
-    { key, cutoff: now - windowMs }
-  );
-
-  if (records.length === 0) return { allowed: true, retryAfterSec: 0 };
-
-  const count = toNum(records[0].get("count"));
-  const windowStart = toNum(records[0].get("windowStart"));
-  if (count < max) return { allowed: true, retryAfterSec: 0 };
-
+/** `count` already includes the attempt being made now. */
+export function evaluateAttempt(input: {
+  count: number;
+  windowStart: number;
+  max: number;
+  now: number;
+  windowMs?: number;
+}): LimitResult {
+  const { count, windowStart, max, now, windowMs = WINDOW_MS } = input;
+  if (count <= max) return { allowed: true, retryAfterSec: 0 };
   return {
     allowed: false,
     retryAfterSec: retryAfterSeconds(windowStart, now, windowMs),
   };
 }
 
-
-/** Record a failed attempt atomically, starting or incrementing the current window */
-export async function recordFailure(
+/**
+ * Reserves an attempt and reports whether it is within the limit. Counting first and judging
+ * afterwards means parallel requests cannot all pass a check before any of them is recorded.
+ * The write lock is taken before the counter is read, so concurrent increments are not lost.
+ */
+export async function consumeAttempt(
   key: string,
+  max: number,
   windowMs: number = WINDOW_MS
-): Promise<void> {
+): Promise<LimitResult> {
   const now = Date.now();
-  await runQuery(
+  const records = await runQuery(
     `MERGE (a:LoginAttempt {key: $key})
-     ON CREATE SET a.count = 1, a.windowStart = $now
-     ON MATCH SET
-       a.count = CASE WHEN a.windowStart > $cutoff THEN a.count + 1 ELSE 1 END,
-       a.windowStart = CASE WHEN a.windowStart > $cutoff THEN a.windowStart ELSE $now END`,
+     ON CREATE SET a.count = 0, a.windowStart = $now
+     WITH a
+     SET a._lock = true
+     REMOVE a._lock
+     WITH a
+     SET a.count = CASE WHEN a.windowStart > $cutoff THEN a.count + 1 ELSE 1 END,
+         a.windowStart = CASE WHEN a.windowStart > $cutoff THEN a.windowStart ELSE $now END
+     RETURN a.count AS count, a.windowStart AS windowStart`,
     { key, now, cutoff: now - windowMs }
   );
+
+  return evaluateAttempt({
+    count: toNum(records[0].get("count")),
+    windowStart: toNum(records[0].get("windowStart")),
+    max,
+    now,
+    windowMs,
+  });
 }
 
 /** Clear the failed-attempt counter after a successful login */
