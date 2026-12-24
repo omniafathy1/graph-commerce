@@ -81,7 +81,7 @@ jobs:
       - run: npm run build
       - run: npm run test:e2e
       - name: Repeat the concurrency tests
-        run: npx playwright test --grep "oversell|twice at once|concurrent sweeps" --repeat-each=5
+        run: npx playwright test --grep "oversell|twice at once|concurrent sweeps|concurrent attempts" --repeat-each=5
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

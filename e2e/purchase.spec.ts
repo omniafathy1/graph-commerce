@@ -1,5 +1,5 @@
 import { test, expect , type Page } from "@playwright/test";
-import { cleanup, createTestProduct, getOutboxMessages, createProbeMessages, getProbeMessages, getStock, makeAdmin, markPendingOrdersPaid, resetLocalSignupLimit } from "./db";
+import { cleanup, createTestProduct, getOutboxMessages, createProbeMessages, getProbeMessages, getStock, makeAdmin, markPendingOrdersPaid, resetLocalRateLimits } from "./db";
 import { addToCart, checkout, signup, uniqueEmail , login} from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -389,6 +389,6 @@ test("two concurrent sweeps never process the same message twice", async ({ requ
 });
 
 test.beforeEach(async () => {
-  await resetLocalSignupLimit();
+  await resetLocalRateLimits();
 });
 

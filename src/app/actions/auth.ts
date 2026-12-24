@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import { cookies ,headers} from "next/headers";
 import { redirect } from "next/navigation";
 import { runQuery } from "../../lib/db";
-import { checkLimit, recordFailure, clearFailures  } from "../../lib/rateLimit";
+import { consumeAttempt, clearFailures  } from "../../lib/rateLimit";
 import { logger } from "../../lib/logger";
 import {
   createSession,
@@ -46,17 +46,15 @@ export async function signupAction(
   const signupKey = `signup:ip:${ip}`;
   const HOUR = 60 * 60 * 1000;
 
-  try {
-    const limit = await checkLimit(signupKey, 5, HOUR);
-    if (!limit.allowed) {
-      logger.warn({ ip, reason: "signup_rate_limited" }, "signup blocked");
-      return { error: `محاولات كتير. حاول بعد ${Math.ceil(limit.retryAfterSec / 60)} دقيقة.` };
+    try {
+      const limit = await consumeAttempt(signupKey, 5, HOUR);
+      if (!limit.allowed) {
+        logger.warn({ ip, reason: "signup_rate_limited" }, "signup blocked");
+        return { error: `محاولات كتير. حاول بعد ${Math.ceil(limit.retryAfterSec / 60)} دقيقة.` };
+      }
+    } catch (error) {
+      logger.error({ err: error }, "signup rate limit failed"); // fail open
     }
-    await recordFailure(signupKey, HOUR);
-  } catch (error) {
-    // Keep signup available if rate limiting fails
-    logger.error({ err: error }, "signup rate limit failed");
-  }
 
   let customerId: string;
   try {
@@ -106,18 +104,16 @@ export async function loginAction(
 
   try {
     const [byEmail, byIp] = await Promise.all([
-      checkLimit(emailKey, MAX_BY_EMAIL),
-      checkLimit(ipKey, MAX_BY_IP),
+      consumeAttempt(emailKey, MAX_BY_EMAIL),
+      consumeAttempt(ipKey, MAX_BY_IP),
     ]);
-
     if (!byEmail.allowed || !byIp.allowed) {
-      logger.warn({ ip, reason: "rate_limited" }, "login blocked");
-      
       const wait = Math.max(byEmail.retryAfterSec, byIp.retryAfterSec);
+      logger.warn({ ip, reason: "rate_limited" }, "login blocked");
       return { error: `محاولات كتير. حاول بعد ${Math.ceil(wait / 60)} دقيقة.` };
     }
   } catch (error) {
-    logger.error({ err: error }, "Rate limit check failed");
+    logger.error({ err: error }, "rate limit check failed"); // fail open
   }
 
   let customerId: string;
@@ -134,7 +130,7 @@ export async function loginAction(
     if (!valid) {
       // Record failures for unknown emails too, preventing account enumeration
       try {
-        await Promise.all([recordFailure(emailKey), recordFailure(ipKey)]);
+        // await Promise.all([recordFailure(emailKey), recordFailure(ipKey)]);
       } catch (error) {
         logger.error({ err: error }, "Recording login failure failed");
       }
